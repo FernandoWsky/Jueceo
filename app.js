@@ -47,19 +47,19 @@ const calc=(D,sel,cat,blk)=>{
   const pos=[];rows.forEach((o,i)=>pos.push(!i||o.s!==rows[i-1].s||o.t!==rows[i-1].t?i+1:pos[i-1]));
   return {rows,pos,u,A};
 };
-const exportar=async(D,cat)=>{
+const exportar=async(D,pid)=>{
   if(!window.XLSX){try{await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc);});}catch(e){return alert('Para exportar necesitas internet.');}}
   const X=window.XLSX,wb=X.utils.book_new(),used=new Set(),A=id=>D.a.find(a=>a.id===id)||{};
   const nm=t=>{const b=t.replace(/[\\\/?*\[\]:]/g,' ').trim().slice(0,27);let n=b,i=2;while(used.has(n.toLowerCase()))n=b.slice(0,25)+' '+i++;used.add(n.toLowerCase());return n;};
-  const cs=cat?[cat]:[...new Set(D.a.map(a=>a.cat||'Sin categoría'))].sort();
-  cs.forEach(c=>{
-    const {rows,pos,u}=calc(D,'total',c,'all');
-    X.utils.book_append_sheet(wb,X.utils.json_to_sheet(rows.map((o,i)=>({Lugar:pos[i],Atleta:o.n,Club:A(o.id).club||'',Origen:A(o.id).lugar||'',Edad:A(o.id).edad||'',['Puntaje ('+u+')']:o.s,'Tiempo total (s)':o.t,Nulas:o.nu,Bloques:o.k+'/'+o.nb,Desglose:o.pt.sort((x,y)=>x[0]-y[0]).map(x=>Math.round(x[1]*100)/100).join(' + ')}))),nm('Ranking '+c));
-    const det=D.r.filter(r=>(A(r.atletaId).cat||'Sin categoría')===c).map(r=>{const p=D.p.find(x=>x.id===r.pruebaId);if(!p)return null;const b=bl(p)[r.bloque||0]||{};return {Atleta:r.nombre,Prueba:p.nombre,Bloque:(r.bloque||0)+1,Tipo:TN[b.tipo]||'',Puntaje:val(r,p),Unidad:uni(p),Repeticiones:r.reps||0,'Tiempo (s)':r.tiempo||0,Nulas:r.nulas||0,Rupturas:r.rompe||0,Estado:r.done?(r.completo?'Completa':'Time cap / terminada'):'En curso',Juez:r.juez||'',Fecha:r.fin?new Date(r.fin).toLocaleString('es-MX'):''};}).filter(Boolean);
-    X.utils.book_append_sheet(wb,X.utils.json_to_sheet(det),nm('Detalle '+c));
+  (pid?D.p.filter(p=>p.id===pid):D.p).forEach(p=>{
+    const {rows,pos,u}=calc(D,p.id,'','all');
+    X.utils.book_append_sheet(wb,X.utils.json_to_sheet(rows.map((o,i)=>({Lugar:pos[i],Atleta:o.n,Club:A(o.id).club||'',Origen:A(o.id).lugar||'',Edad:A(o.id).edad||'',['Puntaje ('+u+')']:o.s,'Tiempo total (s)':o.t,Nulas:o.nu,Bloques:o.k+'/'+o.nb,Desglose:o.pt.sort((x,y)=>x[0]-y[0]).map(x=>Math.round(x[1]*100)/100).join(' + ')}))),nm('Ranking '+p.nombre));
+    const det=D.r.filter(r=>r.pruebaId===p.id).map(r=>{const b=bl(p)[r.bloque||0]||{};return {Atleta:r.nombre,Bloque:(r.bloque||0)+1,Tipo:TN[b.tipo]||'',Puntaje:val(r,p),Unidad:uni(p),Repeticiones:r.reps||0,'Tiempo (s)':r.tiempo||0,Nulas:r.nulas||0,Rupturas:r.rompe||0,Estado:r.done?(r.completo?'Completa':'Time cap / terminada'):'En curso',Juez:r.juez||'',Fecha:r.fin?new Date(r.fin).toLocaleString('es-MX'):''};});
+    X.utils.book_append_sheet(wb,X.utils.json_to_sheet(det),nm('Detalle '+p.nombre));
   });
-  if(!wb.SheetNames.length)return alert('No hay resultados que exportar.');
-  X.writeFile(wb,'resultados'+(cat?' '+cat:'')+'.xlsx');
+  if(!wb.SheetNames.length)return alert('No hay categorías que exportar.');
+  const pn=pid?(D.p.find(p=>p.id===pid)||{}).nombre:'';
+  X.writeFile(wb,'resultados'+(pn?' '+pn:'')+'.xlsx');
 };
 const IC={trophy:'<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
 users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -137,47 +137,44 @@ function admin(){
   let ed=null,eda=null,edj=null,DD=null,rc=null;
   const sec=(id,t,b)=>`<details class="ad" id="${id}"><summary><h2>${t}</h2></summary><div class="ab">${b}</div></details>`;
   app.innerHTML=nav()+`<div class="wrap">`
-   +sec('sa','Atletas',`<form id="fa"><div class="row"><input name="n" placeholder="Nombre" required><select name="c" id="ac"></select></div><input name="c2" placeholder="Nombre de la nueva categoría" hidden><div class="row"><input name="l" placeholder="De dónde es"><input name="g" placeholder="Club / gym"><input name="e" type="number" min="1" placeholder="Edad"></div><textarea name="d" rows="2" placeholder="Descripción (opcional)"></textarea>${fpHTML()}<button id="gat">Guardar atleta</button></form><ul id="la"></ul>`)
-   +sec('sp','Pruebas',`<form id="fp"><input name="n" placeholder="Nombre de la prueba" required><select name="pun"><option value="reps">Puntuación por repeticiones (1 punto por repetición)</option><option value="pct">Puntuación por porcentaje (100 = rutina completa)</option></select><div id="bl"></div><button type="button" id="ab" class="sec">${ic('plus')}Agregar bloque</button><button id="gpr">Guardar prueba</button></form><ul id="lp"></ul>`)
+   +sec('sa','Atletas',`<form id="fa"><div class="row"><input name="n" placeholder="Nombre" required><select name="c" id="ac"></select></div><div class="row"><input name="l" placeholder="De dónde es"><input name="g" placeholder="Club / gym"><input name="e" type="number" min="1" placeholder="Edad"></div><textarea name="d" rows="2" placeholder="Descripción (opcional)"></textarea>${fpHTML()}<button id="gat">Guardar atleta</button></form><ul id="la"></ul>`)
+   +sec('sp','Categorías',`<form id="fp"><input name="n" placeholder="Nombre de la categoría" required><select name="pun"><option value="reps">Puntuación por repeticiones (1 punto por repetición)</option><option value="pct">Puntuación por porcentaje (100 = rutina completa)</option></select><div id="bl"></div><button type="button" id="ab" class="sec">${ic('plus')}Agregar bloque</button><button id="gpr">Guardar categoría</button></form><ul id="lp"></ul>`)
    +sec('sr','Resultados',`<button class="sec" id="exp">${ic('download')}Exportar a Excel</button><div class="chips" id="rch"></div><ul id="lr"></ul>`)
-   +sec('sj','Jueces',`<form id="fj" hidden><input name="n" placeholder="Nombre del juez" required>${fpHTML()}<button>Guardar juez</button></form><ul id="lj"></ul><p class="sub">Borrar quita el perfil (nombre y foto). Para quitarle el acceso, elimina su usuario en Firebase, sección Authentication.</p>`)+(isSuper()?sec('sd','Administradores',`<form id="fd"><input name="m" type="email" placeholder="Correo del administrador" required><button>Dar permiso de administrador</button></form><ul id="ld"></ul><p class="sub">La cuenta (correo y contraseña) se crea y se elimina en Firebase, sección Authentication. Aquí solo le das o le quitas el permiso de administrador.</p>`):'')+`</div>`;
+   +sec('sj','Jueces',`<form id="fj" hidden><input name="n" placeholder="Nombre del juez" required>${fpHTML()}<button>Guardar juez</button></form><ul id="lj"></ul>`)+(isSuper()?sec('sd','Administradores',`<form id="fd"><input name="m" type="email" placeholder="Correo del administrador" required><button>Dar permiso de administrador</button></form><ul id="ld"></ul>`):'')+`</div>`;
   const addB=b=>{const d=document.createElement('div');d.className='blq';
     d.innerHTML=`<div class="row"><select class="tp"><option value="cap">Time Cap</option><option value="amrap">AMRAP</option><option value="libre">Sin tiempo</option></select><input class="cp" type="number" min="0.5" step="0.5" placeholder="Minutos"></div><input class="mv" type="number" min="1" placeholder="Opcional (AMRAP): segundos sin hacer una rep para pasar al siguiente ejercicio"><textarea rows="5" placeholder="Un ejercicio por línea:&#10;Sentadillas 20&#10;Handstand 30s / Burpees 5"></textarea><button type="button" class="del">Quitar bloque</button>`;
     const tp=d.querySelector('.tp'),cp=d.querySelector('.cp'),mv=d.querySelector('.mv'),sh=()=>{cp.hidden=tp.value==='libre';mv.hidden=tp.value!=='amrap';};
     tp.onchange=sh;d.querySelector('.del').onclick=()=>{if($('#bl').children.length>1)d.remove();};
     if(b){tp.value=b.tipo;cp.value=b.cap?b.cap/60:'';mv.value=b.mueve||'';d.querySelector('textarea').value=b.rutina.map(ser).join('\n');}
     sh();$('#bl').appendChild(d);};
-  const rsA=()=>{eda=null;const f=$('#fa');f.reset();f.c2.hidden=true;fpSet($('#fa .fp'),'');$('#gat').textContent='Guardar atleta';};
-  const rsP=()=>{ed=null;const f=$('#fp');f.n.value='';f.pun.value='reps';$('#bl').innerHTML='';addB();$('#gpr').textContent='Guardar prueba';};
+  const rsA=()=>{eda=null;const f=$('#fa');f.reset();fpSet($('#fa .fp'),'');$('#gat').textContent='Guardar atleta';};
+  const rsP=()=>{ed=null;const f=$('#fp');f.n.value='';f.pun.value='reps';$('#bl').innerHTML='';addB();$('#gpr').textContent='Guardar categoría';};
   const rsJ=()=>{edj=null;$('#fj').hidden=true;};
   rsP();
   document.querySelectorAll('.ad').forEach(d=>d.addEventListener('toggle',()=>{if(!d.open){const f={sa:rsA,sp:rsP,sj:rsJ}[d.id];if(f)f();}}));
   const drawR=D=>{
-    const rcs=[...new Set(D.a.map(a=>a.cat||'Sin categoría'))].sort();
-    if(rc===null&&D.ok.a)rc=rcs[0]||'';else if(rc&&!rcs.includes(rc))rc='';
-    $('#rch').innerHTML=`<button class="chip${!rc?' on':''}" data-rc="">Todas</button>`+rcs.map(c=>`<button class="chip${c===rc?' on':''}" data-rc="${esc(c)}">${esc(c)}</button>`).join('');
-    const cc=r=>(D.a.find(a=>a.id===r.atletaId)||{}).cat||'Sin categoría';
-    $('#lr').innerHTML=D.r.filter(r=>!rc||cc(r)===rc).map(r=>{const p=D.p.find(x=>x.id===r.pruebaId);return li(r.nombre+' · '+(p?p.nombre:'?')+' (bloque '+((r.bloque||0)+1)+')',(p?val(r,p)+' '+uni(p):'')+' · '+(r.juez||'sin juez')+(r.done?'':' · en curso'),'resultados',r.id);}).join('')||'<li>Sin resultados</li>';
+    if(rc===null&&D.ok.p)rc=(D.p[0]||{}).id||'';else if(rc&&!D.p.some(p=>p.id===rc))rc='';
+    $('#rch').innerHTML=`<button class="chip${!rc?' on':''}" data-rc="">Todas</button>`+D.p.map(p=>`<button class="chip${p.id===rc?' on':''}" data-rc="${p.id}">${esc(p.nombre)}</button>`).join('');
+    $('#lr').innerHTML=D.r.filter(r=>!rc||r.pruebaId===rc).map(r=>{const p=D.p.find(x=>x.id===r.pruebaId);return li(r.nombre+' · '+(p?p.nombre:'?')+' (bloque '+((r.bloque||0)+1)+')',(p?val(r,p)+' '+uni(p):'')+' · '+(r.juez||'sin juez')+(r.done?'':' · en curso'),'resultados',r.id);}).join('')||'<li>Sin resultados</li>';
   };
   DD=datos(D=>{
-    const cs=[...new Set(D.a.map(a=>a.cat).filter(Boolean))].sort(),np=D.p.map(p=>p.nombre).filter(n=>!cs.includes(n)),ac=$('#ac'),cur=ac.value;
-    ac.innerHTML=`<option value="">Sin categoría</option>${cs.length?`<optgroup label="Categorías existentes">${cs.map(c=>`<option>${esc(c)}</option>`).join('')}</optgroup>`:''}${np.length?`<optgroup label="Nombres de pruebas">${np.map(c=>`<option>${esc(c)}</option>`).join('')}</optgroup>`:''}<option value="__n">+ Nueva categoría…</option>`;
+    const lg=[...new Set(D.a.map(a=>a.cat).filter(Boolean))].filter(c=>!D.p.some(p=>p.nombre===c)).sort(),ac=$('#ac'),cur=ac.value;
+    ac.innerHTML=`<option value="">Sin categoría</option>${D.p.map(p=>`<option>${esc(p.nombre)}</option>`).join('')}${lg.length?`<optgroup label="Anteriores (sin categoría creada)">${lg.map(c=>`<option>${esc(c)}</option>`).join('')}</optgroup>`:''}`;
     if([...ac.options].some(o=>o.value===cur))ac.value=cur;
     $('#la').innerHTML=D.a.map(a=>li(a.nombre,[a.cat,a.club,a.lugar].filter(Boolean).join(' · ')||'Sin datos','atletas',a.id,1)).join('')||'<li>Aún no hay atletas</li>';
-    $('#lp').innerHTML=D.p.map(p=>li(p.nombre,(p.pun==='pct'?'Porcentaje · ':'Repeticiones · ')+bl(p).map(b=>TN[b.tipo]+(b.cap?' '+fmt(b.cap):'')+': '+b.rutina.map(e=>e.nombre+' '+(e.reps||fmtS(e.seg))).join(', ')).join(' | '),'pruebas',p.id,1)).join('')||'<li>Aún no hay pruebas</li>';
+    $('#lp').innerHTML=D.p.map(p=>li(p.nombre,(p.pun==='pct'?'Porcentaje · ':'Repeticiones · ')+bl(p).map(b=>TN[b.tipo]+(b.cap?' '+fmt(b.cap):'')+': '+b.rutina.map(e=>e.nombre+' '+(e.reps||fmtS(e.seg))).join(', ')).join(' | '),'pruebas',p.id,1)).join('')||'<li>Aún no hay categorías</li>';
     $('#lj').innerHTML=D.j.map(j=>`<li><span class="nm">${av(j.foto)}<b>${esc(j.nombre)}</b></span><span><button class="del" data-edj="${j.id}">Editar</button><button class="del" data-c="jueces" data-id="${j.id}">Borrar</button></span></li>`).join('')||'<li>Aún no hay perfiles de jueces</li>';
     drawR(D);
   });
-  $('#ac').onchange=()=>{$('#fa').c2.hidden=$('#ac').value!=='__n';};
   $('#ab').onclick=()=>addB();
   $('#rch').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;rc=b.dataset.rc;drawR(DD);};
   $('#exp').onclick=()=>exportar(DD,rc);
   if(isSuper()){unsub.push(db.collection('admins').onSnapshot(sn=>{$('#ld').innerHTML=sn.docs.map(d=>`<li><span class="nm"><b>${esc(d.id)}</b></span><button class="del" data-c="admins" data-id="${d.id}">Quitar</button></li>`).join('')||'<li>Aún no hay administradores adicionales</li>';}));
     $('#fd').onsubmit=e=>{e.preventDefault();db.collection('admins').doc(e.target.m.value.trim().toLowerCase()).set({creado:Date.now()});e.target.reset();};}
-  $('#la').onclick=e=>{const id=e.target.dataset.ed;if(!id)return;const a=DD.a.find(x=>x.id===id),f=$('#fa');eda=id;f.n.value=a.nombre;$('#ac').value=a.cat||'';f.c2.hidden=true;f.l.value=a.lugar||'';f.g.value=a.club||'';f.e.value=a.edad||'';f.d.value=a.desc||'';fpSet($('#fa .fp'),a.foto||'');$('#gat').textContent='Guardar cambios de '+a.nombre;scrollTo(0,$('#sa').offsetTop);};
+  $('#la').onclick=e=>{const id=e.target.dataset.ed;if(!id)return;const a=DD.a.find(x=>x.id===id),f=$('#fa');eda=id;f.n.value=a.nombre;$('#ac').value=a.cat||'';f.l.value=a.lugar||'';f.g.value=a.club||'';f.e.value=a.edad||'';f.d.value=a.desc||'';fpSet($('#fa .fp'),a.foto||'');$('#gat').textContent='Guardar cambios de '+a.nombre;scrollTo(0,$('#sa').offsetTop);};
   $('#lp').onclick=e=>{const id=e.target.dataset.ed;if(!id)return;const p=DD.p.find(x=>x.id===id),f=$('#fp');ed=id;f.n.value=p.nombre;f.pun.value=p.pun||'reps';$('#bl').innerHTML='';bl(p).forEach(addB);$('#gpr').textContent='Guardar cambios de '+p.nombre;scrollTo(0,$('#sp').offsetTop);};
   $('#lj').onclick=e=>{const id=e.target.dataset.edj;if(!id)return;const j=DD.j.find(x=>x.id===id),f=$('#fj');edj=id;f.hidden=false;f.n.value=j.nombre;fpSet($('#fj .fp'),j.foto||'');};
-  $('#fa').onsubmit=e=>{e.preventDefault();const f=e.target,c=f.c.value==='__n'?f.c2.value.trim():f.c.value;
+  $('#fa').onsubmit=e=>{e.preventDefault();const f=e.target,c=f.c.value;
     const x={nombre:f.n.value.trim(),cat:c,lugar:f.l.value.trim(),club:f.g.value.trim(),edad:f.e.value?+f.e.value:null,desc:f.d.value.trim(),foto:$('#fa .fp').dataset.v||''};
     if(eda)db.collection('atletas').doc(eda).set(x,{merge:true});else db.collection('atletas').add(x);rsA();};
   $('#fj').onsubmit=e=>{e.preventDefault();db.collection('jueces').doc(edj).set({nombre:e.target.n.value.trim(),foto:$('#fj .fp').dataset.v||''},{merge:true});rsJ();};
@@ -192,27 +189,25 @@ function admin(){
     rsP();};
 }
 function publico(){
-  let sel='total',cat=null,blk='all',fsig='',DD=null,an=1;
+  let sel=null,blk='all',fsig='',DD=null,an=1;
   app.innerHTML=nav()+`<div class="wrap"><div id="f"></div><div id="t"></div></div>`;
-  const bub=(arr,cur,k)=>arr.map(([v,t])=>`<button class="chip${v===cur?' on':''}" data-${k}="${esc(v)}">${esc(t)}</button>`).join('');
   const draw=D=>{
-    const cs=[...new Set(D.a.map(a=>a.cat||'Sin categoría'))].sort();
-    if(cat===null||(cat&&!cs.includes(cat)))cat=cs[0]||'';
-    if(sel!=='total'&&!D.p.some(p=>p.id===sel)){sel='total';blk='all';}
+    if(!D.p.some(p=>p.id===sel)){sel=(D.p[0]||{}).id||'';blk='all';}
     const p=D.p.find(x=>x.id===sel),nbk=p?bl(p).length:0;
-    const fs=JSON.stringify([cs,D.p.map(x=>x.id+x.nombre+bl(x).length),sel,cat,blk]);
+    const fs=JSON.stringify([D.p.map(x=>x.id+x.nombre+bl(x).length),sel,blk]);
     if(fs!==fsig){fsig=fs;
-      $('#f').innerHTML=`<div class="lab">Categoría</div><div class="chips">${bub(cs.map(c=>[c,c]),cat,'cat')}</div><div class="lab">Prueba</div><div class="chips">${bub([['total','Total'],...D.p.map(x=>[x.id,x.nombre])],sel,'pr')}</div>${nbk>1?`<select id="sb"><option value="all">Todos los bloques (suma)</option>${bl(p).map((b,k)=>`<option value="${k}">Bloque ${k+1} · ${TN[b.tipo]}</option>`).join('')}</select>`:''}`;
+      $('#f').innerHTML=D.p.length?`<div class="lab">Categoría</div><div class="chips">${D.p.map(x=>`<button class="chip${x.id===sel?' on':''}" data-pr="${x.id}">${esc(x.nombre)}</button>`).join('')}</div>${nbk>1?`<select id="sb"><option value="all">Todos los bloques (suma)</option>${bl(p).map((b,k)=>`<option value="${k}">Bloque ${k+1} · ${TN[b.tipo]}</option>`).join('')}</select>`:''}`:'';
       const sb=$('#sb');if(sb)sb.value=blk;}
-    const {rows,pos,u,A}=calc(D,sel,cat,blk);
-    const pod=rows.length?`<div class="pod">${[1,0,2].filter(i=>rows[i]).map(i=>{const o=rows[i];return `<a class="pd p${Math.min(pos[i],3)}" href="#/atleta/${o.id}"><span class="pos">${pos[i]}</span>${av(A(o.id).foto)}<div class="n">${esc(o.n)}</div><div class="s">${o.s}</div><div class="m">${u}</div></a>`;}).join('')}</div>`:'<p class="sub">Aún no hay resultados con este filtro.</p>';
+    if(!D.p.length){$('#t').innerHTML='<p class="sub">Aún no hay categorías.</p>';return;}
+    const {rows,pos,u,A}=calc(D,sel,'',blk);
+    const pod=rows.length?`<div class="pod">${[1,0,2].filter(i=>rows[i]).map(i=>{const o=rows[i];return `<a class="pd p${Math.min(pos[i],3)}" href="#/atleta/${o.id}"><span class="pos">${pos[i]}</span>${av(A(o.id).foto)}<div class="n">${esc(o.n)}</div><div class="s">${o.s}</div><div class="m">${u}</div></a>`;}).join('')}</div>`:'<p class="sub">Aún no hay resultados en esta categoría.</p>';
     const h=`<tr><th>#</th><th>Atleta</th><th>Puntaje (${u})</th><th>Bloques</th><th>Tiempo</th><th>Nulas</th></tr>`+rows.map((o,i)=>{
       const par=o.pt.sort((x,y)=>x[0]-y[0]).map(x=>Math.round(x[1]*100)/100);
       return `<tr style="animation-delay:${i*35}ms"><td><span class="rk">${pos[i]}</span></td><td>${av(A(o.id).foto)}<a href="#/atleta/${o.id}">${esc(o.n)}</a><small class="d">${esc(o.d.join(' · '))}</small></td><td><b>${o.s}</b>${par.length>1?`<small class="d">${par.join(' + ')}</small>`:''}</td><td>${o.k}/${o.nb}</td><td>${fmtD(o.t)}</td><td>${o.nu}</td></tr>`;}).join('');
     $('#t').innerHTML=pod+(rows.length?`<div class="tw"><table class="${an?'an':''}">${h}</table></div>`:'');an=0;
   };
   datos(D=>{DD=D;draw(D);});
-  $('#f').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;if(b.dataset.cat!==undefined)cat=b.dataset.cat;else if(b.dataset.pr!==undefined){sel=b.dataset.pr;blk='all';}an=1;draw(DD);};
+  $('#f').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;sel=b.dataset.pr;blk='all';an=1;draw(DD);};
   $('#f').onchange=e=>{if(e.target.id==='sb'){blk=e.target.value;an=1;draw(DD);}};
 }
 function atletas(){
@@ -235,15 +230,17 @@ function juez(){
   const rid=()=>S.p.id+'_'+S.a.id+(S.k?'_'+S.k:'');
   const guarda=()=>db.collection('resultados').doc(rid()).set({pruebaId:S.p.id,atletaId:S.a.id,bloque:S.k,tipo:S.b.tipo,nombre:S.a.nombre,cat:S.a.cat||'',reps:Math.round(W()*100)/100,pts:pts(),nulas:S.nulas,vueltas:S.vueltas,acum:S.acum,det:S.b.tipo==='amrap'?Math.floor(W()/T()+1e-9)+' vueltas + '+Math.round((W()/T()-Math.floor(W()/T()+1e-9))*100)+'%':'',ej:S.ej,rep:S.rep,acc:S.acc,fase:S.fase,hold:S.hold,base:S.base,t0:S.t0,done:S.done,completo:S.completo,tiempo:S.tiempo,splits:S.splits,rompe:S.rompe,juez:S.juez||'',juezUid:user.uid,total:T(),upd:Date.now(),fin:S.fin||null}).catch(e=>alert('No se pudo guardar ('+e.code+'). Solo el juez que inició este conteo puede editarlo.'));
   const snap=()=>({ej:S.ej,rep:S.rep,acc:S.acc,fase:S.fase,hold:S.hold,base:S.base,vueltas:S.vueltas,nulas:S.nulas,rompe:S.rompe,splits:S.splits.slice()});
+  const fillA=()=>{const sa=$('#sa');if(!sa)return;const b=sa.value,p=D.p.find(x=>x.id===$('#sp').value),mine=D.a.filter(x=>p&&x.cat===p.nombre),oth=D.a.filter(x=>!mine.includes(x)),o=x=>`<option value="${x.id}">${esc(x.nombre)}</option>`;
+    sa.innerHTML=(mine.length?`<optgroup label="De esta categoría">${mine.map(o).join('')}</optgroup>`:'')+(oth.length?`<optgroup label="${mine.length?'Otros atletas':'Atletas'}">${oth.map(o).join('')}</optgroup>`:'');
+    if([...sa.options].some(x=>x.value===b))sa.value=b;};
   const opts=()=>{
     if(S)return;const sp=$('#sp'),sa=$('#sa');if(!sp)return;const a=sp.value,b=sa.value;
     sp.innerHTML=D.p.map(p=>`<option value="${p.id}">${esc(p.nombre)}</option>`).join('');
-    sa.innerHTML=D.a.map(x=>`<option value="${x.id}">${esc(x.nombre)} · ${esc(x.cat||'Sin categoría')}</option>`).join('');
-    if([...sp.options].some(o=>o.value===a))sp.value=a;if([...sa.options].some(o=>o.value===b))sa.value=b;
+    if([...sp.options].some(o=>o.value===a))sp.value=a;fillA();
     const pb=$('#pre');if(pb){const ok=D.ok.p&&D.ok.a&&D.ok.r;pb.disabled=!ok;pb.textContent=ok?'Preparar':'Cargando datos…';}
   };
   const tgl=()=>`<div class="tg"><button class="sec${pref.v?' on':''}" data-p="v">${ic('phone')}Vibración</button><button class="sec${pref.s?' on':''}" data-p="s">${ic('volume')}Sonido</button><button class="sec${pref.c?' on':''}" data-p="c">Menos animaciones</button></div>${navigator.vibrate?'':'<p class="sub">Este dispositivo no permite vibración.</p>'}`;
-  const setup=()=>{$('#j').innerHTML=`<h2>Nuevo conteo</h2>${user.displayName?`<p class="sub">Juez: ${esc(user.displayName)}</p>`:'<input id="jn" placeholder="Tu nombre (juez)">'}<select id="sp"></select><select id="sa"></select><button id="pre">Preparar</button><h3 class="gt">Ajustes</h3>${tgl()}`;opts();$('#pre').onclick=prep;
+  const setup=()=>{$('#j').innerHTML=`<h2>Nuevo conteo</h2>${user.displayName?`<p class="sub">Juez: ${esc(user.displayName)}</p>`:'<input id="jn" placeholder="Tu nombre (juez)">'}<div class="lab">Categoría</div><select id="sp"></select><div class="lab">Atleta</div><select id="sa"></select><button id="pre">Preparar</button><h3 class="gt">Ajustes</h3>${tgl()}`;opts();$('#sp').onchange=()=>{$('#sa').innerHTML='';fillA();};$('#pre').onclick=prep;
     document.querySelectorAll('[data-p]').forEach(b=>{b.onclick=()=>{const k=b.dataset.p;pref[k]=pref[k]?0:1;aplicaPref();b.classList.toggle('on',!!pref[k]);if(k==='v'&&pref.v)vib(40);if(k==='s')beep(880,.08);};});};
   const load=(p,a,k,jn)=>{
     const r=D.r.find(x=>x.id===p.id+'_'+a.id+(k?'_'+k:''));
@@ -303,7 +300,7 @@ function juez(){
   const resumen=()=>{
     const docs=bl(S.p).map((b,k)=>k===S.k?{bloque:S.k,reps:W(),nulas:S.nulas,tiempo:S.tiempo,splits:S.splits,pts:pts(),rompe:S.rompe,completo:S.completo,done:true,juez:S.juez}:D.r.find(x=>x.id===S.p.id+'_'+S.a.id+(k?'_'+k:''))).filter(x=>x&&x.done);
     const tot=Math.round(docs.reduce((s,r)=>s+val(r,S.p),0)*100)/100;
-    return `<div class="hero">${av(S.a.foto,'lg')}<div><h2>${esc(S.a.nombre)}</h2><p>${esc(S.a.cat||'Sin categoría')} · ${esc(S.p.nombre)}</p><p class="sub">Juez: ${av(((D.j||[]).find(x=>x.id===S.juezUid)||{}).foto)}${esc(S.juez||'—')}${S.fin?' · '+new Date(S.fin).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'}):''}</p></div></div>
+    return `<div class="hero">${av(S.a.foto,'lg')}<div><h2>${esc(S.a.nombre)}</h2><p>${esc(S.p.nombre)}</p><p class="sub">Juez: ${av(((D.j||[]).find(x=>x.id===S.juezUid)||{}).foto)}${esc(S.juez||'—')}${S.fin?' · '+new Date(S.fin).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'}):''}</p></div></div>
     <div class="kp"><div class="big"><b>${tot}</b><span>${uni(S.p)} en total · ${docs.length}/${nb()} bloques</span></div></div>
     ${docs.map(r=>bloqueSum(r,S.p)).join('')}
     <div class="row"><button id="imp" class="sec">Imprimir / PDF</button>${S.k+1<nb()?'<button id="sig">Siguiente bloque</button>':''}<button id="otro">Otro atleta</button></div>`;
@@ -312,7 +309,7 @@ function juez(){
     const t=S.fase?'Después del castigo: '+nx(R[S.ej]):S.ej+1<R.length?'Sigue: '+nx(R[S.ej+1]):S.b.tipo==='amrap'?'Sigue: vuelta '+(S.vueltas+2)+' · '+nx(R[0]):'Último ejercicio del bloque';
     return `<div class="next">${t}</div>`;};
   const pinta=()=>{
-    let h=`<div class="jh">${av(S.a.foto)}<div><b>${esc(S.a.nombre)}</b><div class="sub">${esc(S.a.cat||'Sin categoría')} · ${esc(S.p.nombre)}</div></div><span class="tag">B${S.k+1}/${nb()} · ${TN[S.b.tipo]}</span></div>`;
+    let h=`<div class="jh">${av(S.a.foto)}<div><b>${esc(S.a.nombre)}</b><div class="sub">${esc(S.p.nombre)}</div></div><span class="tag">B${S.k+1}/${nb()} · ${TN[S.b.tipo]}</span></div>`;
     if(S.done)h=resumen();
     else if(!S.t0)h+=`<ul class="rl">${S.b.rutina.map(e=>`<li><span>${esc(e.nombre)}${e.castigo?`<small>Castigo: ${esc(e.castigo.nombre)} ${e.castigo.reps||fmtS(e.castigo.seg)}</small>`:''}</span><b>${e.reps||fmtS(e.seg)}</b></li>`).join('')}</ul><p class="sub">${TN[S.b.tipo]}${S.b.cap?' · '+fmt(S.b.cap):''}${S.b.mueve?' · pasa de ejercicio si no repite en '+S.b.mueve+' s':''}</p><button id="ini" class="tap go">Iniciar</button>`;
     else{
@@ -350,7 +347,7 @@ function atleta(id){
   datos(D=>{const a=D.a.find(x=>x.id===id);if(!a){$('#pf').innerHTML='<p class="sub">Cargando atleta…</p>';return;}
     const gs=D.p.map(p=>({p,rs:D.r.filter(r=>r.atletaId===id&&r.pruebaId===p.id).sort((x,y)=>(x.bloque||0)-(y.bloque||0))})).filter(g=>g.rs.length);
     $('#pf').innerHTML=`<div class="hero">${av(a.foto,'lg')}<div><h2>${esc(a.nombre)}</h2><div class="tags">${[a.cat,a.club,a.lugar,a.edad?a.edad+' años':''].filter(Boolean).map(x=>`<span class="tag lt">${esc(x)}</span>`).join('')}</div></div></div>${a.desc?`<p class="desc">${esc(a.desc)}</p>`:''}
-    <h2>Desempeño</h2><button class="sec" id="pdf">${ic('download')}Descargar PDF</button>${gs.map(g=>`<h3 class="gt">${esc(g.p.nombre)} · ${Math.round(g.rs.reduce((s,r)=>s+val(r,g.p),0)*100)/100} ${uni(g.p)}</h3>${g.rs.map(r=>bloqueSum(r,g.p)).join('')}`).join('')||'<p class="sub">Aún no tiene resultados.</p>'}`;$('#pdf').onclick=()=>print();heroBg($('#pf .hero'),a.foto);});
+    <h2>Desempeño</h2><button class="sec" id="pdf">${ic('download')}Descargar PDF</button><div class="cols">${gs.map(g=>`<h3 class="gt">${esc(g.p.nombre)} · ${Math.round(g.rs.reduce((s,r)=>s+val(r,g.p),0)*100)/100} ${uni(g.p)}</h3>${g.rs.map(r=>bloqueSum(r,g.p)).join('')}`).join('')||'<p class="sub">Aún no tiene resultados.</p>'}</div>`;$('#pdf').onclick=()=>print();heroBg($('#pf .hero'),a.foto);});
 }
 function perfil(){
   app.innerHTML=nav()+`<div class="wrap"><h2>Mi perfil de juez</h2><input id="pn" placeholder="Tu nombre" value="${esc(user.displayName||'')}">${fpHTML()}<button id="gp">Guardar</button></div>`;

@@ -132,3 +132,20 @@ label.file.ok{color:#fff;background:var(--g-wine);border:1px solid transparent}
 .next{margin:10px 0;padding:11px 14px;color:var(--ink2);font-weight:600;background:#fff;border:1px dashed #c4c8d0;border-radius:14px}
 .lab{margin:8px 0 4px;font-size:12px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--mut)}
 @media print{.hero,.kp .big,.pd.p1{-webkit-print-color-adjust:exact;print-color-adjust:exact}.bk{break-inside:avoid}}
+
+@media print{
+@page{size:A4 landscape;margin:8mm}
+body{background:#fff;font-size:11px}
+.wrap{max-width:none;padding:0;animation:none}
+h2{margin:10px 0 4px;font-size:18px}
+.hero{padding:10px;border-radius:12px}.hero .av.lg{width:60px;height:60px}.hero h2{font-size:22px}
+.desc{margin:6px 0;padding:6px 10px}
+.cols{column-count:3;column-gap:10px}
+.cols .gt{margin:6px 0 2px;font-size:13px;break-after:avoid}
+.cols .bk{margin:0 0 8px;padding:8px;break-inside:avoid}
+.cols .kp{grid-template-columns:repeat(4,1fr);gap:4px;margin:6px 0}
+.cols .kp div{padding:5px 6px}.cols .kp b{font-size:16px}.cols .kp span{font-size:9px}
+.cols .sc{font-size:20px}.cols .rt{margin:4px 0;font-size:10px}
+.cols th,.cols td{padding:3px 5px;font-size:10px}
+.cols .tw{overflow:visible}
+}
