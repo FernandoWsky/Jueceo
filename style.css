@@ -149,3 +149,23 @@ h2{margin:10px 0 4px;font-size:18px}
 .cols th,.cols td{padding:3px 5px;font-size:10px}
 .cols .tw{overflow:visible}
 }
+
+.evt{margin:2px 0 8px;font-family:'Barlow Condensed','Barlow',sans-serif;font-size:30px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--wine)}
+.evt:empty{display:none}
+li a.evl{display:block;flex:1}
+li a.evl b{display:block}
+.psum{display:none}
+@media print{
+@page{size:A4 portrait;margin:10mm}
+body{font-size:12px}
+.evt{font-size:16px}
+.hero{padding:14px 16px;border-radius:14px}.hero .av.lg{width:78px;height:78px}.hero h2{font-size:28px}
+.psum{display:block;margin:12px 0}
+.psum th,.psum td{padding:6px 8px;font-size:12px}
+.cols{column-count:auto;column-width:300px;column-gap:14px}
+.cols .bk{margin:0 0 10px;padding:10px}
+.cols .kp b{font-size:18px}.cols .kp span{font-size:10px}
+.cols th,.cols td{padding:4px 6px;font-size:11px}
+.cols .gt{margin:10px 0 4px;font-size:15px}
+h2{font-size:20px}
+}

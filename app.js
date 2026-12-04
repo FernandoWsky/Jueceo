@@ -6,9 +6,13 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const fmt=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const fmtD=s=>Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');
 let user=null,unsub=[];
-let ADM=false;
-const isSuper=()=>!!(user&&user.email&&user.email.toLowerCase()===ADMIN_EMAIL.toLowerCase());
-const isAdmin=()=>isSuper()||ADM;
+let EV='',MIS=[];
+const evHash=p=>'#/e/'+encodeURIComponent(EV)+(p?'/'+p:'');
+const mail=()=>((user&&user.email)||'').toLowerCase();
+const isSuper=()=>!!user&&mail()===ADMIN_EMAIL.toLowerCase();
+const evRole=()=>{if(!user)return'';if(isSuper())return'super';const e=MIS.find(x=>x.id===EV);return e?((e.admins||[]).includes(mail())?'admin':'juez'):'';};
+const isEvAdmin=()=>evRole()==='super'||evRole()==='admin';
+const cargaMIS=async()=>{MIS=[];if(!user||!user.email)return;try{const q=isSuper()?db.collection('eventos'):db.collection('eventos').where('miembros','array-contains',mail());MIS=(await q.get()).docs.map(d=>({id:d.id,...d.data()}));MIS.sort((a,b)=>(a.creado||0)-(b.creado||0));}catch(e){}};
 const net=()=>document.body.classList.toggle('off',!navigator.onLine);
 addEventListener('online',net);addEventListener('offline',net);net();
 
@@ -76,6 +80,7 @@ volume:'<path d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 
 phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M3 8v8M21 8v8"/>',
 plus:'<path d="M12 5v14M5 12h14"/>',
 chev:'<path d="M9 18l6-6-6-6"/>',
+calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
 download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
 alert:'<path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>'};
 const ic=(n,c)=>`<svg class="ic ${c||''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
@@ -91,9 +96,12 @@ const bloqueSum=(r,p)=>{
   ${amr?'':`<div class="tw"><table><tr><th>Ejercicio</th><th>Logrado</th><th>Tiempo</th></tr>${filas}</table></div>`}
   <p class="sub">${r.completo?'Rutina completa':(r.done?'Time cap / terminada':'En curso')} · Juez: ${esc(r.juez||'—')}</p></section>`;
 };
-const nav=()=>{const h=location.hash||'#/',L=[['#/publico','trophy','Ranking'],['#/atletas','users','Atletas']];
-  if(user){L.push(['#/juez','timer','Juzgar'],['#/perfil','user','Perfil']);if(isAdmin())L.push(['#/admin','sliders','Admin']);L.push(['#','out','Salir','out']);}else L.push(['#/login','in','Entrar']);
-  return `<header><a href="#/" class="br">Jueceo</a><nav>${L.map(x=>`<a href="${x[0]}"${x[3]?' id="out"':''}${x[0]===h||(h==='#/'&&!user&&x[0]==='#/publico')?' class="on"':''}>${ic(x[1])}<span>${x[2]}</span></a>`).join('')}</nav></header>`;};
+const nav=()=>{const h=location.hash||'#/',L=[];
+  if(EV){L.push([evHash('ranking'),'trophy','Ranking'],[evHash('atletas'),'users','Atletas']);
+    if(user&&evRole())L.push([evHash('juez'),'timer','Juzgar']);
+    if(user&&isEvAdmin())L.push([evHash('admin'),'sliders','Admin']);}
+  if(user)L.push(['#/eventos','calendar','Eventos'],['#/perfil','user','Perfil'],['#','out','Salir','out']);else L.push(['#/login','in','Entrar']);
+  return `<header><a href="${EV?evHash('ranking'):'#/'}" class="br">Jueceo</a><nav>${L.map(x=>`<a href="${x[0]}"${x[3]?' id="out"':''}${x[0]===h?' class="on"':''}>${ic(x[1])}<span>${x[2]}</span></a>`).join('')}</nav></header>`;};
 const li=(t,s,c,id,ed)=>`<li><span>${esc(t)}<small>${esc(s)}</small></span><span>${ed?`<button class="del" style="color:var(--ink)" data-ed="${id}">Editar</button>`:''}<button class="del" data-c="${c}" data-id="${id}">Borrar</button></span></li>`;
 document.addEventListener('change',e=>{const t=e.target;if(t.type!=='file')return;const c=t.closest('.fp'),f=t.files[0];if(!c||!f)return;foto(f).then(v=>fpSet(c,v)).catch(()=>alert('No pude leer la foto'));});
 document.addEventListener('click',e=>{
@@ -104,30 +112,68 @@ document.addEventListener('click',e=>{
 });
 
 function datos(cb){
-  const D={p:[],a:[],r:[],j:[],ok:{}};
-  [['pruebas','p'],['atletas','a'],['resultados','r'],['jueces','j']].forEach(([c,k])=>unsub.push(db.collection(c).onSnapshot(s=>{
+  const D={p:[],a:[],r:[],j:[],ev:{},ok:{}};
+  [['pruebas','p'],['atletas','a'],['resultados','r'],['jueces','j']].forEach(([c,k])=>unsub.push((c==='jueces'?db.collection(c):db.collection(c).where('evento','==',EV)).onSnapshot(s=>{
     D[k]=s.docs.map(d=>({id:d.id,...d.data()}));D.ok[k]=1;
     D.p.sort((x,y)=>x.creado-y.creado);D.a.sort((x,y)=>x.nombre.localeCompare(y.nombre));cb(D);
   })));
+  unsub.push(db.collection('eventos').doc(EV||'_').onSnapshot(s=>{D.ev=s.data()||{};D.ok.ev=1;cb(D);}));
   return D;
 }
 const rank=rs=>rs.slice().sort((a,b)=>b.reps-a.reps||(a.tiempo??1e9)-(b.tiempo??1e9));
 
-auth.onAuthStateChanged(async u=>{user=u;ADM=false;if(u&&u.email&&!isSuper()){try{ADM=(await db.collection('admins').doc(u.email.toLowerCase()).get()).exists;}catch(e){}}route();});
+auth.onAuthStateChanged(async u=>{user=u;await cargaMIS();route();});
 addEventListener('hashchange',route);
 function route(){
   unsub.forEach(f=>f());unsub=[];
-  const h=location.hash||'#/';
-  if(h==='#/publico'||(!user&&h==='#/'))return publico();
-  if(h==='#/atletas')return atletas();
-  if(h.startsWith('#/atleta/'))return atleta(h.slice(9));
-  if(!user)return login();
-  if(h==='#/admin'&&isAdmin())return admin();
-  if(h==='#/perfil')return perfil();
-  if(h==='#/juez')return juez();
-  location.hash=isAdmin()?'#/admin':'#/juez';
+  const h=location.hash||'#/',m=h.match(/^#\/e\/([^\/]+)(?:\/(.*))?$/);
+  if(m){EV=decodeURIComponent(m[1]);const r=m[2]||'ranking';
+    if(r==='atletas')return atletas();
+    if(r.startsWith('atleta/'))return atleta(r.slice(7));
+    if(r==='juez')return user?(evRole()?juez():noAcceso()):login();
+    if(r==='admin')return user?(isEvAdmin()?admin():noAcceso()):login();
+    return publico();}
+  EV='';
+  if(h==='#/login')return user?eventos():login();
+  if(h==='#/perfil')return user?perfil():login();
+  if(!user)return landing();
+  return eventos();
 }
-
+function landing(){app.innerHTML=nav()+`<div class="wrap"><div class="hero"><div><h2>Jueceo</h2></div></div><button id="en">Entrar</button></div>`;$('#en').onclick=()=>{location.hash='#/login';};}
+function noAcceso(){app.innerHTML=nav()+`<div class="wrap"><h2>Sin acceso</h2><p class="sub">Tu cuenta no tiene permiso para esta sección del evento.</p></div>`;}
+const respaldar=async()=>{const o={fecha:new Date().toISOString()};
+  try{for(const c of ['eventos','atletas','pruebas','resultados','jueces'])o[c]=(await db.collection(c).get()).docs.map(d=>({id:d.id,...d.data()}));}catch(e){return alert('No se pudo leer todo. Revisa tu conexión.');}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download='respaldo-jueceo-'+o.fecha.slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();};
+function eventos(){
+  EV='';const sup=isSuper();
+  if(!sup&&MIS.length===1){const e=MIS[0];location.hash='#/e/'+e.id+'/'+((e.admins||[]).includes(mail())?'admin':'juez');return;}
+  app.innerHTML=nav()+`<div class="wrap"><h2>Mis eventos</h2><ul id="le"></ul>${sup?`<h2>Gestionar eventos</h2><form id="fe"><input name="n" placeholder="Nombre del evento" required><textarea name="a" rows="3" placeholder="Administradores del evento (un correo por línea)"></textarea><textarea name="j" rows="3" placeholder="Jueces del evento (un correo por línea)"></textarea><button id="gev">Guardar evento</button></form><h2>Respaldo</h2><button class="sec" id="resp">${ic('download')}Descargar respaldo completo</button><h2>Datos anteriores</h2><select id="mgs"></select><button class="sec" id="mig">Asignar los datos sin evento a este evento</button>`:''}</div>`;
+  let ed=null;
+  const link=id=>location.origin+location.pathname+'#/e/'+id+'/ranking';
+  const pinta=()=>{
+    $('#le').innerHTML=MIS.map(e=>{const rol=sup?'Superadministrador':(e.admins||[]).includes(mail())?'Administrador':'Juez';
+      return `<li><a class="evl" href="#/e/${e.id}/${rol==='Juez'?'juez':rol==='Administrador'?'admin':'ranking'}"><b>${esc(e.nombre)}</b><small>${rol}</small></a><span><button class="del" data-cp="${e.id}">Copiar enlace</button>${sup?`<button class="del" data-ee="${e.id}">Editar</button><button class="del" data-be="${e.id}">Borrar</button>`:''}</span></li>`;}).join('')||'<li>Aún no tienes eventos asignados</li>';
+    const mg=$('#mgs');if(mg)mg.innerHTML=MIS.map(e=>`<option value="${e.id}">${esc(e.nombre)}</option>`).join('');
+  };
+  pinta();
+  const lista=v=>[...new Set(v.split(/[\s,;]+/).map(x=>x.trim().toLowerCase()).filter(x=>x.includes('@')))];
+  const borraEv=async id=>{const ev=MIS.find(x=>x.id===id);if(!confirm('¿Borrar el evento "'+ev.nombre+'" y TODOS sus atletas, categorías y resultados? No se puede deshacer.'))return;
+    for(const c of ['atletas','pruebas','resultados']){const sn=await db.collection(c).where('evento','==',id).get();for(let i=0;i<sn.docs.length;i+=400){const b=db.batch();sn.docs.slice(i,i+400).forEach(d=>b.delete(d.ref));await b.commit();}}
+    await db.collection('eventos').doc(id).delete();await cargaMIS();pinta();};
+  $('#le').onclick=async e=>{const t=e.target;
+    if(t.dataset.cp){const u=link(t.dataset.cp);try{await navigator.clipboard.writeText(u);alert('Enlace copiado');}catch(x){prompt('Copia el enlace:',u);}}
+    if(t.dataset.ee){const ev=MIS.find(x=>x.id===t.dataset.ee),f=$('#fe');ed=ev.id;f.n.value=ev.nombre;f.a.value=(ev.admins||[]).join('\n');f.j.value=(ev.jueces||[]).join('\n');$('#gev').textContent='Guardar cambios de '+ev.nombre;scrollTo(0,$('#fe').offsetTop);}
+    if(t.dataset.be)await borraEv(t.dataset.be);};
+  if(sup){
+    $('#resp').onclick=respaldar;
+    $('#fe').onsubmit=async e=>{e.preventDefault();const f=e.target,a=lista(f.a.value),j=lista(f.j.value),dato={nombre:f.n.value.trim(),admins:a,jueces:j,miembros:[...new Set([...a,...j])]};
+      if(ed)await db.collection('eventos').doc(ed).set(dato,{merge:true});else await db.collection('eventos').add({...dato,creado:Date.now()});
+      ed=null;f.reset();$('#gev').textContent='Guardar evento';await cargaMIS();pinta();};
+    $('#mig').onclick=async()=>{const id=$('#mgs').value;if(!id)return alert('Crea primero un evento.');if(!confirm('¿Asignar todos los atletas, categorías y resultados que no tienen evento al evento elegido?'))return;let n=0;
+      for(const c of ['atletas','pruebas','resultados']){const sn=await db.collection(c).get();const ds=sn.docs.filter(d=>!d.data().evento);for(let i=0;i<ds.length;i+=400){const b=db.batch();ds.slice(i,i+400).forEach(d=>b.update(d.ref,{evento:id}));await b.commit();n+=Math.min(400,ds.length-i);}}
+      alert('Listo: '+n+' documentos asignados.');};
+  }
+}
 function login(){
   app.innerHTML=nav()+`<div class="wrap"><h2>Entrar como juez</h2><input id="em" type="email" placeholder="Correo" autocomplete="username"><input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password"><button id="go">Entrar</button><p class="err" id="er"></p></div>`;
   $('#go').onclick=()=>auth.signInWithEmailAndPassword($('#em').value.trim(),$('#pw').value).catch(()=>$('#er').textContent='Correo o contraseña incorrectos.');
@@ -140,7 +186,7 @@ function admin(){
    +sec('sa','Atletas',`<form id="fa"><div class="row"><input name="n" placeholder="Nombre" required><select name="c" id="ac"></select></div><div class="row"><input name="l" placeholder="De dónde es"><input name="g" placeholder="Club / gym"><input name="e" type="number" min="1" placeholder="Edad"></div><textarea name="d" rows="2" placeholder="Descripción (opcional)"></textarea>${fpHTML()}<button id="gat">Guardar atleta</button></form><ul id="la"></ul>`)
    +sec('sp','Categorías',`<form id="fp"><input name="n" placeholder="Nombre de la categoría" required><select name="pun"><option value="reps">Puntuación por repeticiones (1 punto por repetición)</option><option value="pct">Puntuación por porcentaje (100 = rutina completa)</option></select><div id="bl"></div><button type="button" id="ab" class="sec">${ic('plus')}Agregar bloque</button><button id="gpr">Guardar categoría</button></form><ul id="lp"></ul>`)
    +sec('sr','Resultados',`<button class="sec" id="exp">${ic('download')}Exportar a Excel</button><div class="chips" id="rch"></div><ul id="lr"></ul>`)
-   +sec('sj','Jueces',`<form id="fj" hidden><input name="n" placeholder="Nombre del juez" required>${fpHTML()}<button>Guardar juez</button></form><ul id="lj"></ul>`)+(isSuper()?sec('sd','Administradores',`<form id="fd"><input name="m" type="email" placeholder="Correo del administrador" required><button>Dar permiso de administrador</button></form><ul id="ld"></ul>`):'')+`</div>`;
+   +sec('sj','Jueces',`<form id="fj" hidden><input name="n" placeholder="Nombre del juez" required>${fpHTML()}<button>Guardar juez</button></form><ul id="lj"></ul>`)+`</div>`;
   const addB=b=>{const d=document.createElement('div');d.className='blq';
     d.innerHTML=`<div class="row"><select class="tp"><option value="cap">Time Cap</option><option value="amrap">AMRAP</option><option value="libre">Sin tiempo</option></select><input class="cp" type="number" min="0.5" step="0.5" placeholder="Minutos"></div><input class="mv" type="number" min="1" placeholder="Opcional (AMRAP): segundos sin hacer una rep para pasar al siguiente ejercicio"><textarea rows="5" placeholder="Un ejercicio por línea:&#10;Sentadillas 20&#10;Handstand 30s / Burpees 5"></textarea><button type="button" class="del">Quitar bloque</button>`;
     const tp=d.querySelector('.tp'),cp=d.querySelector('.cp'),mv=d.querySelector('.mv'),sh=()=>{cp.hidden=tp.value==='libre';mv.hidden=tp.value!=='amrap';};
@@ -163,19 +209,18 @@ function admin(){
     if([...ac.options].some(o=>o.value===cur))ac.value=cur;
     $('#la').innerHTML=D.a.map(a=>li(a.nombre,[a.cat,a.club,a.lugar].filter(Boolean).join(' · ')||'Sin datos','atletas',a.id,1)).join('')||'<li>Aún no hay atletas</li>';
     $('#lp').innerHTML=D.p.map(p=>li(p.nombre,(p.pun==='pct'?'Porcentaje · ':'Repeticiones · ')+bl(p).map(b=>TN[b.tipo]+(b.cap?' '+fmt(b.cap):'')+': '+b.rutina.map(e=>e.nombre+' '+(e.reps||fmtS(e.seg))).join(', ')).join(' | '),'pruebas',p.id,1)).join('')||'<li>Aún no hay categorías</li>';
-    $('#lj').innerHTML=D.j.map(j=>`<li><span class="nm">${av(j.foto)}<b>${esc(j.nombre)}</b></span><span><button class="del" data-edj="${j.id}">Editar</button><button class="del" data-c="jueces" data-id="${j.id}">Borrar</button></span></li>`).join('')||'<li>Aún no hay perfiles de jueces</li>';
+    $('#lj').innerHTML=D.j.filter(j=>(D.ev.miembros||[]).includes((j.email||'').toLowerCase())).map(j=>`<li><span class="nm">${av(j.foto)}<b>${esc(j.nombre)}</b></span>${isSuper()?`<span><button class="del" data-edj="${j.id}">Editar</button><button class="del" data-c="jueces" data-id="${j.id}">Borrar</button></span>`:''}</li>`).join('')||'<li>Aún no hay perfiles de jueces</li>';
     drawR(D);
   });
   $('#ab').onclick=()=>addB();
   $('#rch').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;rc=b.dataset.rc;drawR(DD);};
   $('#exp').onclick=()=>exportar(DD,rc);
-  if(isSuper()){unsub.push(db.collection('admins').onSnapshot(sn=>{$('#ld').innerHTML=sn.docs.map(d=>`<li><span class="nm"><b>${esc(d.id)}</b></span><button class="del" data-c="admins" data-id="${d.id}">Quitar</button></li>`).join('')||'<li>Aún no hay administradores adicionales</li>';}));
-    $('#fd').onsubmit=e=>{e.preventDefault();db.collection('admins').doc(e.target.m.value.trim().toLowerCase()).set({creado:Date.now()});e.target.reset();};}
+
   $('#la').onclick=e=>{const id=e.target.dataset.ed;if(!id)return;const a=DD.a.find(x=>x.id===id),f=$('#fa');eda=id;f.n.value=a.nombre;$('#ac').value=a.cat||'';f.l.value=a.lugar||'';f.g.value=a.club||'';f.e.value=a.edad||'';f.d.value=a.desc||'';fpSet($('#fa .fp'),a.foto||'');$('#gat').textContent='Guardar cambios de '+a.nombre;scrollTo(0,$('#sa').offsetTop);};
   $('#lp').onclick=e=>{const id=e.target.dataset.ed;if(!id)return;const p=DD.p.find(x=>x.id===id),f=$('#fp');ed=id;f.n.value=p.nombre;f.pun.value=p.pun||'reps';$('#bl').innerHTML='';bl(p).forEach(addB);$('#gpr').textContent='Guardar cambios de '+p.nombre;scrollTo(0,$('#sp').offsetTop);};
   $('#lj').onclick=e=>{const id=e.target.dataset.edj;if(!id)return;const j=DD.j.find(x=>x.id===id),f=$('#fj');edj=id;f.hidden=false;f.n.value=j.nombre;fpSet($('#fj .fp'),j.foto||'');};
   $('#fa').onsubmit=e=>{e.preventDefault();const f=e.target,c=f.c.value;
-    const x={nombre:f.n.value.trim(),cat:c,lugar:f.l.value.trim(),club:f.g.value.trim(),edad:f.e.value?+f.e.value:null,desc:f.d.value.trim(),foto:$('#fa .fp').dataset.v||''};
+    const x={evento:EV,nombre:f.n.value.trim(),cat:c,lugar:f.l.value.trim(),club:f.g.value.trim(),edad:f.e.value?+f.e.value:null,desc:f.d.value.trim(),foto:$('#fa .fp').dataset.v||''};
     if(eda)db.collection('atletas').doc(eda).set(x,{merge:true});else db.collection('atletas').add(x);rsA();};
   $('#fj').onsubmit=e=>{e.preventDefault();db.collection('jueces').doc(edj).set({nombre:e.target.n.value.trim(),foto:$('#fj .fp').dataset.v||''},{merge:true});rsJ();};
   $('#fp').onsubmit=e=>{e.preventDefault();const bs=[];
@@ -184,14 +229,16 @@ function admin(){
       if(rutina.includes(null))return alert('No entendí esta línea: '+ls[rutina.indexOf(null)]);
       if(!rutina.length||(tipo!=='libre'&&!cap))return alert('Cada bloque necesita ejercicios y, si es Time Cap o AMRAP, los minutos.');
       bs.push({tipo,cap:tipo==='libre'?0:cap,rutina,mueve:tipo==='amrap'?(+d.querySelector('.mv').value||0):0});}
-    const dato={nombre:e.target.n.value.trim(),pun:e.target.pun.value,bloques:bs};
+    const dato={evento:EV,nombre:e.target.n.value.trim(),pun:e.target.pun.value,bloques:bs};
     if(ed)db.collection('pruebas').doc(ed).set(dato,{merge:true});else db.collection('pruebas').add({...dato,creado:Date.now()});
     rsP();};
 }
 function publico(){
   let sel=null,blk='all',fsig='',DD=null,an=1;
-  app.innerHTML=nav()+`<div class="wrap"><div id="f"></div><div id="t"></div></div>`;
+  app.innerHTML=nav()+`<div class="wrap"><div class="evt" id="et"></div><div id="f"></div><div id="t"></div></div>`;
   const draw=D=>{
+    $('#et').textContent=D.ev.nombre||'';
+    if(D.ok.ev&&!D.ev.nombre){$('#t').innerHTML='<p class="sub">Evento no encontrado.</p>';return;}
     if(!D.p.some(p=>p.id===sel)){sel=(D.p[0]||{}).id||'';blk='all';}
     const p=D.p.find(x=>x.id===sel),nbk=p?bl(p).length:0;
     const fs=JSON.stringify([D.p.map(x=>x.id+x.nombre+bl(x).length),sel,blk]);
@@ -200,10 +247,10 @@ function publico(){
       const sb=$('#sb');if(sb)sb.value=blk;}
     if(!D.p.length){$('#t').innerHTML='<p class="sub">Aún no hay categorías.</p>';return;}
     const {rows,pos,u,A}=calc(D,sel,'',blk);
-    const pod=rows.length?`<div class="pod">${[1,0,2].filter(i=>rows[i]).map(i=>{const o=rows[i];return `<a class="pd p${Math.min(pos[i],3)}" href="#/atleta/${o.id}"><span class="pos">${pos[i]}</span>${av(A(o.id).foto)}<div class="n">${esc(o.n)}</div><div class="s">${o.s}</div><div class="m">${u}</div></a>`;}).join('')}</div>`:'<p class="sub">Aún no hay resultados en esta categoría.</p>';
+    const pod=rows.length?`<div class="pod">${[1,0,2].filter(i=>rows[i]).map(i=>{const o=rows[i];return `<a class="pd p${Math.min(pos[i],3)}" href="${evHash('atleta/'+o.id)}"><span class="pos">${pos[i]}</span>${av(A(o.id).foto)}<div class="n">${esc(o.n)}</div><div class="s">${o.s}</div><div class="m">${u}</div></a>`;}).join('')}</div>`:'<p class="sub">Aún no hay resultados en esta categoría.</p>';
     const h=`<tr><th>#</th><th>Atleta</th><th>Puntaje (${u})</th><th>Bloques</th><th>Tiempo</th><th>Nulas</th></tr>`+rows.map((o,i)=>{
       const par=o.pt.sort((x,y)=>x[0]-y[0]).map(x=>Math.round(x[1]*100)/100);
-      return `<tr style="animation-delay:${i*35}ms"><td><span class="rk">${pos[i]}</span></td><td>${av(A(o.id).foto)}<a href="#/atleta/${o.id}">${esc(o.n)}</a><small class="d">${esc(o.d.join(' · '))}</small></td><td><b>${o.s}</b>${par.length>1?`<small class="d">${par.join(' + ')}</small>`:''}</td><td>${o.k}/${o.nb}</td><td>${fmtD(o.t)}</td><td>${o.nu}</td></tr>`;}).join('');
+      return `<tr style="animation-delay:${i*35}ms"><td><span class="rk">${pos[i]}</span></td><td>${av(A(o.id).foto)}<a href="${evHash('atleta/'+o.id)}">${esc(o.n)}</a><small class="d">${esc(o.d.join(' · '))}</small></td><td><b>${o.s}</b>${par.length>1?`<small class="d">${par.join(' + ')}</small>`:''}</td><td>${o.k}/${o.nb}</td><td>${fmtD(o.t)}</td><td>${o.nu}</td></tr>`;}).join('');
     $('#t').innerHTML=pod+(rows.length?`<div class="tw"><table class="${an?'an':''}">${h}</table></div>`:'');an=0;
   };
   datos(D=>{DD=D;draw(D);});
@@ -211,24 +258,26 @@ function publico(){
   $('#f').onchange=e=>{if(e.target.id==='sb'){blk=e.target.value;an=1;draw(DD);}};
 }
 function atletas(){
-  app.innerHTML=nav()+`<div class="wrap"><h2>Atletas</h2><div id="la"></div><h2>Jueces</h2><ul id="lj"></ul></div>`;
+  app.innerHTML=nav()+`<div class="wrap"><div class="evt" id="et"></div><h2>Atletas</h2><div id="la"></div><h2>Jueces</h2><ul id="lj"></ul></div>`;
   datos(D=>{
+    $('#et').textContent=D.ev.nombre||'';
     const cs=[...new Set(D.a.map(a=>a.cat||'Sin categoría'))].sort();
-    $('#la').innerHTML=cs.map(c=>`<h3 class="gt">${esc(c)}</h3><ul>${D.a.filter(a=>(a.cat||'Sin categoría')===c).map(a=>`<li class="al"><a href="#/atleta/${a.id}"><span class="nm">${av(a.foto)}<span><b>${esc(a.nombre)}</b><small>${esc([a.club,a.lugar,a.edad?a.edad+' años':''].filter(Boolean).join(' · '))}</small></span></span>${ic('chev')}</a></li>`).join('')}</ul>`).join('')||'<p class="sub">Aún no hay atletas.</p>';
-    $('#lj').innerHTML=D.j.map(j=>`<li><span class="nm">${av(j.foto)}<span><b>${esc(j.nombre)}</b><small>${D.r.filter(r=>r.juezUid===j.id).length} conteos</small></span></span></li>`).join('')||'<li>Aún no hay perfiles de jueces</li>';
+    $('#la').innerHTML=cs.map(c=>`<h3 class="gt">${esc(c)}</h3><ul>${D.a.filter(a=>(a.cat||'Sin categoría')===c).map(a=>`<li class="al"><a href="${evHash('atleta/'+a.id)}"><span class="nm">${av(a.foto)}<span><b>${esc(a.nombre)}</b><small>${esc([a.club,a.lugar,a.edad?a.edad+' años':''].filter(Boolean).join(' · '))}</small></span></span>${ic('chev')}</a></li>`).join('')}</ul>`).join('')||'<p class="sub">Aún no hay atletas.</p>';
+    $('#lj').innerHTML=D.j.filter(j=>(D.ev.miembros||[]).includes((j.email||'').toLowerCase())).map(j=>`<li><span class="nm">${av(j.foto)}<span><b>${esc(j.nombre)}</b><small>${D.r.filter(r=>r.juezUid===j.id).length} conteos</small></span></span></li>`).join('')||'<li>Aún no hay perfiles de jueces</li>';
   });
 }
 function juez(){
   app.innerHTML=nav()+`<div class="wrap" id="j"></div>`;
+  db.collection('jueces').doc(user.uid).set({email:mail()},{merge:true});
   let S=null,iv=null,D;
   unsub.push(()=>clearInterval(iv));
   const nb=()=>bl(S.p).length,T=()=>TT(S.b),it=()=>{const e=S.b.rutina[S.ej];return S.fase?e.castigo:e;};
   const live=()=>S.t1?S.acc+Date.now()-S.t1:S.acc;
-  const cur=()=>{if(S.fase)return 0;const e=S.b.rutina[S.ej];return e.seg?Math.min(1,live()/(e.seg*1000)):S.rep;};
+  const cur=()=>{if(S.fase)return 0;const e=S.b.rutina[S.ej];if(!e)return 0;return e.seg?Math.min(1,live()/(e.seg*1000)):S.rep;};
   const W=()=>S.acum+S.base+cur(),pts=()=>Math.round(W()/T()*10000)/100;
   const el=()=>S.done?S.tiempo:(Date.now()-S.t0)/1000;
   const rid=()=>S.p.id+'_'+S.a.id+(S.k?'_'+S.k:'');
-  const guarda=()=>db.collection('resultados').doc(rid()).set({pruebaId:S.p.id,atletaId:S.a.id,bloque:S.k,tipo:S.b.tipo,nombre:S.a.nombre,cat:S.a.cat||'',reps:Math.round(W()*100)/100,pts:pts(),nulas:S.nulas,vueltas:S.vueltas,acum:S.acum,det:S.b.tipo==='amrap'?Math.floor(W()/T()+1e-9)+' vueltas + '+Math.round((W()/T()-Math.floor(W()/T()+1e-9))*100)+'%':'',ej:S.ej,rep:S.rep,acc:S.acc,fase:S.fase,hold:S.hold,base:S.base,t0:S.t0,done:S.done,completo:S.completo,tiempo:S.tiempo,splits:S.splits,rompe:S.rompe,juez:S.juez||'',juezUid:user.uid,total:T(),upd:Date.now(),fin:S.fin||null}).catch(e=>alert('No se pudo guardar ('+e.code+'). Solo el juez que inició este conteo puede editarlo.'));
+  const guarda=()=>db.collection('resultados').doc(rid()).set({evento:EV,pruebaId:S.p.id,atletaId:S.a.id,bloque:S.k,tipo:S.b.tipo,nombre:S.a.nombre,cat:S.a.cat||'',reps:Math.round(W()*100)/100,pts:pts(),nulas:S.nulas,vueltas:S.vueltas,acum:S.acum,det:S.b.tipo==='amrap'?Math.floor(W()/T()+1e-9)+' vueltas + '+Math.round((W()/T()-Math.floor(W()/T()+1e-9))*100)+'%':'',ej:S.ej,rep:S.rep,acc:S.acc,fase:S.fase,hold:S.hold,base:S.base,t0:S.t0,done:S.done,completo:S.completo,tiempo:S.tiempo,splits:S.splits,rompe:S.rompe,juez:S.juez||'',juezUid:user.uid,total:T(),upd:Date.now(),fin:S.fin||null}).catch(e=>alert('No se pudo guardar ('+e.code+'). Solo el juez que inició este conteo puede editarlo.'));
   const snap=()=>({ej:S.ej,rep:S.rep,acc:S.acc,fase:S.fase,hold:S.hold,base:S.base,vueltas:S.vueltas,nulas:S.nulas,rompe:S.rompe,splits:S.splits.slice()});
   const fillA=()=>{const sa=$('#sa');if(!sa)return;const b=sa.value,p=D.p.find(x=>x.id===$('#sp').value),mine=D.a.filter(x=>p&&x.cat===p.nombre),oth=D.a.filter(x=>!mine.includes(x)),o=x=>`<option value="${x.id}">${esc(x.nombre)}</option>`;
     sa.innerHTML=(mine.length?`<optgroup label="De esta categoría">${mine.map(o).join('')}</optgroup>`:'')+(oth.length?`<optgroup label="${mine.length?'Otros atletas':'Atletas'}">${oth.map(o).join('')}</optgroup>`:'');
@@ -245,7 +294,7 @@ function juez(){
   const load=(p,a,k,jn)=>{
     const r=D.r.find(x=>x.id===p.id+'_'+a.id+(k?'_'+k:''));
     S={p,a,k,b:bl(p)[k],ej:0,rep:0,acc:0,fase:0,hold:0,base:0,vueltas:0,acum:0,last:Date.now(),aviso:0,nulas:0,rompe:0,t0:null,t1:null,done:false,completo:false,tiempo:null,splits:[],hist:[],juez:jn,juezUid:user.uid,fin:null};
-    if(r)Object.assign(S,{ej:r.ej,rep:r.rep,acc:r.acc||0,fase:r.fase||0,hold:r.hold||0,base:r.base||0,vueltas:r.vueltas||0,acum:r.acum??(r.vueltas||0)*TT(S.b),nulas:r.nulas||0,rompe:r.rompe||0,t0:r.t0,done:r.done,completo:r.completo,tiempo:r.tiempo,splits:r.splits||[],juez:r.juez||jn,juezUid:r.juezUid||user.uid,fin:r.fin||null});
+    if(r)Object.assign(S,{ej:r.ej||0,rep:r.rep||0,acc:r.acc||0,fase:r.fase||0,hold:r.hold||0,base:r.base||0,vueltas:r.vueltas||0,acum:r.acum??(r.vueltas||0)*TT(S.b),nulas:r.nulas||0,rompe:r.rompe||0,t0:r.t0,done:r.done,completo:r.completo,tiempo:r.tiempo,splits:r.splits||[],juez:r.juez||jn,juezUid:r.juezUid||user.uid,fin:r.fin||null});
     if(r&&!r.done&&r.t0&&Date.now()-(r.upd||0)>10000){
       if(confirm('Este bloque quedó en curso ('+fr(r.reps||0)+' reps).\nAceptar = continuar donde quedó (no cuenta el tiempo que estuvo fuera).\nCancelar = empezar este bloque de cero.'))S.t0+=Date.now()-r.upd;
       else Object.assign(S,{ej:0,rep:0,acc:0,fase:0,hold:0,base:0,vueltas:0,acum:0,nulas:0,rompe:0,t0:null,t1:null,done:false,completo:false,tiempo:null,splits:[],hist:[]});
@@ -255,7 +304,7 @@ function juez(){
   };
   const prep=()=>{
     const p=D.p.find(x=>x.id===$('#sp').value),a=D.a.find(x=>x.id===$('#sa').value);if(!p||!a)return;
-    let jn=user.displayName;if(!jn){jn=($('#jn')?.value||'').trim();if(!jn)return alert('Escribe tu nombre de juez.');user.updateProfile({displayName:jn});db.collection('jueces').doc(user.uid).set({nombre:jn},{merge:true});}
+    let jn=user.displayName;if(!jn){jn=($('#jn')?.value||'').trim();if(!jn)return alert('Escribe tu nombre de juez.');user.updateProfile({displayName:jn});db.collection('jueces').doc(user.uid).set({nombre:jn,email:mail()},{merge:true});}
     const n=bl(p).length;let k=0;
     while(k<n&&D.r.find(x=>x.id===p.id+'_'+a.id+(k?'_'+k:'')&&x.done))k++;
     load(p,a,Math.min(k,n-1),jn);
@@ -347,6 +396,7 @@ function atleta(id){
   datos(D=>{const a=D.a.find(x=>x.id===id);if(!a){$('#pf').innerHTML='<p class="sub">Cargando atleta…</p>';return;}
     const gs=D.p.map(p=>({p,rs:D.r.filter(r=>r.atletaId===id&&r.pruebaId===p.id).sort((x,y)=>(x.bloque||0)-(y.bloque||0))})).filter(g=>g.rs.length);
     $('#pf').innerHTML=`<div class="hero">${av(a.foto,'lg')}<div><h2>${esc(a.nombre)}</h2><div class="tags">${[a.cat,a.club,a.lugar,a.edad?a.edad+' años':''].filter(Boolean).map(x=>`<span class="tag lt">${esc(x)}</span>`).join('')}</div></div></div>${a.desc?`<p class="desc">${esc(a.desc)}</p>`:''}
+    <div class="psum"><table><tr><th>Categoría</th><th>Bloque</th><th>Resultado</th><th>Tiempo</th><th>Nulas</th></tr>${gs.map(g=>g.rs.map(r=>`<tr><td>${esc(g.p.nombre)}</td><td>${(r.bloque||0)+1} · ${TN[(bl(g.p)[r.bloque||0]||{}).tipo]||''}</td><td><b>${val(r,g.p)} ${uni(g.p)}</b></td><td>${fmtD(r.tiempo||0)}</td><td>${r.nulas||0}</td></tr>`).join('')).join('')}</table></div>
     <h2>Desempeño</h2><button class="sec" id="pdf">${ic('download')}Descargar PDF</button><div class="cols">${gs.map(g=>`<h3 class="gt">${esc(g.p.nombre)} · ${Math.round(g.rs.reduce((s,r)=>s+val(r,g.p),0)*100)/100} ${uni(g.p)}</h3>${g.rs.map(r=>bloqueSum(r,g.p)).join('')}`).join('')||'<p class="sub">Aún no tiene resultados.</p>'}</div>`;$('#pdf').onclick=()=>print();heroBg($('#pf .hero'),a.foto);});
 }
 function perfil(){
@@ -354,5 +404,5 @@ function perfil(){
   let ini=0;
   datos(D=>{if(!ini&&D.ok.j){ini=1;fpSet($('.fp'),(D.j.find(x=>x.id===user.uid)||{}).foto||'');}});
   $('#gp').onclick=()=>{const n=$('#pn').value.trim();if(!n)return alert('Escribe tu nombre.');
-    user.updateProfile({displayName:n});db.collection('jueces').doc(user.uid).set({nombre:n,foto:$('.fp').dataset.v||''});alert('Guardado');};
+    user.updateProfile({displayName:n});db.collection('jueces').doc(user.uid).set({nombre:n,email:mail(),foto:$('.fp').dataset.v||''},{merge:true});alert('Guardado');};
 }
