@@ -1,6 +1,7 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { FieldValue } = require("firebase-admin/firestore");
 const { db, requireSignedIn, requireSuperAdmin, requireEventAdmin } = require("../shared/security");
+const { grantEventAccess } = require("../event-access/grant-access");
 
 exports.requestEventActivation = onCall(async request => {
   const user = requireSignedIn(request);
@@ -9,6 +10,7 @@ exports.requestEventActivation = onCall(async request => {
 
   const eventRef = db.collection("eventos").doc(eventId);
   const requestRef = db.collection("eventAccessRequests").doc(eventId);
+  const accessRef = db.collection("eventAccess").doc(eventId);
 
   return db.runTransaction(async tx => {
     const eventSnap = await tx.get(eventRef);
@@ -18,7 +20,7 @@ exports.requestEventActivation = onCall(async request => {
       throw new HttpsError("permission-denied", "No tienes permiso para solicitar acceso a este evento.");
     }
 
-    const accessSnap = await tx.get(db.collection("eventAccess").doc(eventId));
+    const accessSnap = await tx.get(accessRef);
     if (accessSnap.exists && accessSnap.data().status === "active") {
       throw new HttpsError("already-exists", "Este evento ya tiene acceso activo.");
     }
@@ -93,18 +95,7 @@ exports.confirmManualTransfer = onCall(async request => {
     const eventSnap = await tx.get(eventRef);
     if (!eventSnap.exists) throw new HttpsError("not-found", "El evento ya no existe.");
 
-    tx.set(accessRef, {
-      eventId,
-      organizationId: payment.organizationId || null,
-      status: "active",
-      source: "manual_transfer",
-      paymentRequestId: eventId,
-      amount: payment.amount,
-      currency: payment.currency || "MXN",
-      activatedBy: request.auth.uid,
-      activatedAt: FieldValue.serverTimestamp(),
-      validUntil: null
-    });
+    grantEventAccess(tx, { accessRef, eventRef, eventId, payment, actorUid: request.auth.uid });
     tx.update(requestRef, {
       status: "approved",
       transferReference: transferReference || null,
@@ -112,7 +103,6 @@ exports.confirmManualTransfer = onCall(async request => {
       approvedAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp()
     });
-    tx.update(eventRef, { accessStatus: "active" });
   });
   return { eventId, status: "approved", accessStatus: "active" };
 });
