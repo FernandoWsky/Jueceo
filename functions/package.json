@@ -1,0 +1,16 @@
+{
+  "name": "jueceo-functions",
+  "description": "Backend confiable de Jueceo",
+  "private": true,
+  "engines": { "node": "20" },
+  "main": "src/index.js",
+  "scripts": {
+    "serve": "firebase emulators:start --only functions,firestore",
+    "shell": "firebase functions:shell",
+    "deploy": "firebase deploy --only functions"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.2",
+    "firebase-functions": "^6.3.2"
+  }
+}
