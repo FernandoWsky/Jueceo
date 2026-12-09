@@ -152,6 +152,13 @@ h2{margin:10px 0 4px;font-size:18px}
 
 .evt{margin:2px 0 8px;font-family:'Barlow Condensed','Barlow',sans-serif;font-size:30px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--wine)}
 .evt:empty{display:none}
+.bn{margin:0 0 10px;border-radius:16px;overflow:hidden;background:var(--line);border:1px solid var(--line)}
+.bn img{display:block;width:100%;max-height:320px;object-fit:cover}
+.fp.banner{display:block}
+.fp.banner img.av.lg{width:100%;height:auto;max-height:240px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.chk{display:flex;align-items:flex-start;gap:10px;margin:12px 0;font-size:15px;color:var(--ink)}
+.chk input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--wine)}
+
 li a.evl{display:block;flex:1}
 li a.evl b{display:block}
 .psum{display:none}
