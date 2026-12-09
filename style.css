@@ -152,6 +152,9 @@ h2{margin:10px 0 4px;font-size:18px}
 
 .evt{margin:2px 0 8px;font-family:'Barlow Condensed','Barlow',sans-serif;font-size:30px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--wine)}
 .evt:empty{display:none}
+.orgb{display:flex;align-items:center;gap:8px;margin:10px 0 -4px;color:var(--mut);font-size:13px}
+.orgb img{width:26px;height:26px;border-radius:50%;object-fit:cover;border:1px solid var(--line)}
+.orgb b{color:var(--ink);font-family:'Barlow Condensed','Barlow',sans-serif;font-size:17px;letter-spacing:.4px;text-transform:uppercase}
 li a.evl{display:block;flex:1}
 li a.evl b{display:block}
 .psum{display:none}
