@@ -26,7 +26,7 @@ const cargaTodo=async()=>{await cargaMIS();await cargaORGS();};
 const net=()=>document.body.classList.toggle('off',!navigator.onLine);
 addEventListener('online',net);addEventListener('offline',net);net();
 
-const TN={cap:'Time Cap',amrap:'AMRAP',libre:'Sin tiempo'};
+const TN={cap:'FOR TIME',amrap:'AMRAP',libre:'Sin tiempo'};
 const bl=p=>p.bloques||[{tipo:'cap',cap:p.cap,rutina:p.rutina}];
 const TT=b=>b.rutina.reduce((s,e)=>s+(e.reps||1),0);
 const ptsR=(r,p)=>r.pts??Math.round(r.reps/(r.total||TT(bl(p)[r.bloque||0]))*10000)/100;
@@ -42,7 +42,7 @@ const ser=e=>e.nombre+' '+(e.reps||fmtS(e.seg))+(e.castigo?' / '+e.castigo.nombr
 const foto=f=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas'),s=Math.min(i.width,i.height),z=200;c.width=c.height=z;c.getContext('2d').drawImage(i,(i.width-s)/2,(i.height-s)/2,s,s,0,0,z,z);URL.revokeObjectURL(i.src);ok(c.toDataURL('image/jpeg',.7));};i.onerror=()=>no(new Error('imagen'));i.src=URL.createObjectURL(f);});
 const bannerFoto=f=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const z=Math.min(1,900/i.width,600/i.height),w=Math.round(i.width*z),h=Math.round(i.height*z);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(i,0,0,w,h);URL.revokeObjectURL(i.src);ok(c.toDataURL('image/jpeg',.7));};i.onerror=()=>no(new Error('imagen'));i.src=URL.createObjectURL(f);});
 const av=(x,c)=>x?`<img class="av ${c||''}" src="${x}" alt="">`:'';
-const cabecera=(ev,org)=>{const b=ev.banner?`<div class="bn"><img src="${esc(ev.banner)}" alt=""></div>`:'';const l=ev.logo?`<img class="evlogo" src="${esc(ev.logo)}" alt="">`:'';const vivo=ev.pagado!==false?'<span class="badge live"><i></i>En vivo</span>':'';return `<div class="evhead${b?'':' nobn'}">${b}<div class="evid">${l}<div class="evtx"><div class="evtrow"><div class="evt">${esc(ev.nombre||'')}</div>${vivo}</div>${org?`<div class="evorg">${esc(org)}</div>`:''}</div></div></div>`;};
+const cabecera=(ev,org)=>{const b=ev.banner?`<div class="bn"><img src="${esc(ev.banner)}" alt=""></div>`:'';const l=ev.logo?`<img class="evlogo" src="${esc(ev.logo)}" alt="">`:'';const vivo=ev.pagado!==false&&ev.juezLink===true?'<span class="badge live"><i></i>En vivo</span>':'';return `<div class="evhead${b?'':' nobn'}">${b}<div class="evid">${l}<div class="evtx"><div class="evt">${esc(ev.nombre||'')}</div><div class="evorgline">${org?`<div class="evorg">${esc(org)}</div>`:''}${vivo}</div></div></div></div>`;};
 let pref={v:1,s:0,c:0};try{pref={...pref,...JSON.parse(localStorage.getItem('jc')||'{}')};}catch(e){}
 const aplicaPref=()=>{try{localStorage.setItem('jc',JSON.stringify(pref));}catch(e){}document.body.classList.toggle('calm',!!pref.c);};
 document.body.classList.toggle('calm',!!pref.c);
@@ -70,7 +70,7 @@ const exportar=async(D,pid)=>{
   (pid?D.p.filter(p=>p.id===pid):D.p).forEach(p=>{
     const {rows,pos,u}=calc(D,p.id,'','all');
     X.utils.book_append_sheet(wb,X.utils.json_to_sheet(rows.map((o,i)=>({Lugar:pos[i],Atleta:o.n,Club:A(o.id).club||'',Origen:A(o.id).lugar||'',Edad:A(o.id).edad||'',['Puntaje ('+u+')']:o.s,'Tiempo total (s)':o.t,Nulas:o.nu,Bloques:o.k+'/'+o.nb,Desglose:o.pt.sort((x,y)=>x[0]-y[0]).map(x=>Math.round(x[1]*100)/100).join(' + ')}))),nm('Ranking '+p.nombre));
-    const det=D.r.filter(r=>r.pruebaId===p.id).map(r=>{const b=bl(p)[r.bloque||0]||{};return {Atleta:r.nombre,Bloque:(r.bloque||0)+1,Tipo:TN[b.tipo]||'',Puntaje:val(r,p),Unidad:uni(p),Repeticiones:r.reps||0,'Tiempo (s)':r.tiempo||0,Nulas:r.nulas||0,Rupturas:r.rompe||0,Estado:r.done?(r.completo?'Completa':'Time cap / terminada'):'En curso',Juez:r.juez||'',Fecha:r.fin?new Date(r.fin).toLocaleString('es-MX'):''};});
+    const det=D.r.filter(r=>r.pruebaId===p.id).map(r=>{const b=bl(p)[r.bloque||0]||{};return {Atleta:r.nombre,Bloque:(r.bloque||0)+1,Tipo:TN[b.tipo]||'',Puntaje:val(r,p),Unidad:uni(p),Repeticiones:r.reps||0,'Tiempo (s)':r.tiempo||0,Nulas:r.nulas||0,Rupturas:r.rompe||0,Estado:r.done?(r.completo?'Completa':'Terminada'):'En curso',Juez:r.juez||'',Fecha:r.fin?new Date(r.fin).toLocaleString('es-MX'):''};});
     X.utils.book_append_sheet(wb,X.utils.json_to_sheet(det),nm('Detalle '+p.nombre));
   });
   if(!wb.SheetNames.length)return toast('No hay categorías que exportar.','err');
@@ -100,6 +100,10 @@ link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 
 qr:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v3M14 21h3M21 21h.01"/>'};
 const ic=(n,c)=>`<svg class="ic ${c||''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const emails=v=>[...new Set(String(v||'').split(/[\s,;]+/).map(x=>x.trim().toLowerCase()).filter(x=>x.includes('@')))];
+const maskMail=e=>{e=String(e||'');const i=e.indexOf('@');return i<1?e:e.slice(0,1)+'***@'+e.slice(i+1);};
+const pplHTML=(key,title,list)=>`<div class="lab">${title}</div><div class="pplwrap" data-ppl="${key}"><div class="pplchips">${(list||[]).filter(Boolean).map(m=>`<span class="pp" data-mail="${esc(m)}">${esc(maskMail(m))}<button type="button" class="ppx" aria-label="Quitar">✕</button></span>`).join('')}</div><div class="padd"><input class="ppin" type="email" placeholder="Correo para agregar" autocomplete="off"><button type="button" class="sec ppbtn">Agregar</button></div></div>`;
+const setupPpl=scope=>{scope.querySelectorAll('[data-ppl]').forEach(w=>{const chips=w.querySelector('.pplchips'),inp=w.querySelector('.ppin');const add=()=>{const v=inp.value.trim().toLowerCase();if(!emails(v).length)return toast('Escribe un correo válido','err');if([...chips.querySelectorAll('[data-mail]')].some(x=>x.dataset.mail===v)){inp.value='';return;}chips.insertAdjacentHTML('beforeend',`<span class="pp" data-mail="${esc(v)}">${esc(maskMail(v))}<button type="button" class="ppx" aria-label="Quitar">✕</button></span>`);inp.value='';};w.querySelector('.ppbtn').onclick=add;inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add();}});w.addEventListener('click',e=>{const x=e.target.closest('.ppx');if(x)x.closest('.pp').remove();});});};
+const pplList=(scope,key)=>[...scope.querySelectorAll('[data-ppl="'+key+'"] [data-mail]')].map(x=>x.dataset.mail);
 
 // ---------- Avisos y confirmaciones propios ----------
 let toastTimer=null;
@@ -115,7 +119,7 @@ const modalBox=(html,onClose)=>{
   const wrap=document.createElement('div');wrap.className='modal';
   wrap.innerHTML=`<div class="mbox" role="dialog" aria-modal="true">${html}</div>`;
   document.body.appendChild(wrap);document.body.classList.add('modal-open');
-  const close=()=>{document.removeEventListener('keydown',key);wrap.remove();if(!document.querySelector('.modal'))document.body.classList.remove('modal-open');if(onClose)onClose();};
+  const close=()=>{document.removeEventListener('keydown',key);wrap.remove();if(!document.querySelector('.modal,.win.on'))document.body.classList.remove('modal-open');if(onClose)onClose();};
   const key=e=>{if(e.key==='Escape'){e.preventDefault();close();}};
   wrap.addEventListener('click',e=>{if(e.target===wrap)close();});
   wrap.querySelectorAll('[data-close]').forEach(b=>b.onclick=close);
@@ -123,6 +127,29 @@ const modalBox=(html,onClose)=>{
   setTimeout(()=>{const f=wrap.querySelector('input:not([type=hidden]),select,textarea');if(f)f.focus();},40);
   return {wrap,body:wrap.querySelector('.mbox'),close};
 };
+// ---------- Ventanas internas del panel ----------
+let winAbierto=null;
+const cerrarWin=()=>{
+  if(winAbierto){winAbierto.classList.remove('on');winAbierto=null;}
+  if(!document.querySelector('.modal,.win.on'))document.body.classList.remove('modal-open');
+};
+const abrirWin=id=>{
+  const w=document.getElementById('win-'+id);if(!w)return;
+  cerrarMenus();
+  if(winAbierto&&winAbierto!==w)winAbierto.classList.remove('on');
+  winAbierto=w;w.classList.add('on');document.body.classList.add('modal-open');
+  const wb=w.querySelector('.wbody');if(wb)wb.scrollTop=0;
+  setTimeout(()=>{const f=w.querySelector('input:not([type=hidden]),select,textarea');if(f)f.focus();},40);
+};
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-win]');
+  if(b){abrirWin(b.dataset.win);return;}
+  const x=e.target.closest('[data-wclose]');
+  if(x){cerrarWin();return;}
+  if(winAbierto&&e.target===winAbierto)cerrarWin();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&winAbierto){e.preventDefault();cerrarWin();}});
+
 const ask=(msg,o={})=>new Promise(res=>{
   let done=false;
   const B=modalBox(`<h3>${esc(o.title||'Confirmar')}</h3><p class="msub">${esc(msg).replace(/\n/g,'<br>')}</p><div class="mrow"><button class="sec" data-no>${esc(o.cancel||'Cancelar')}</button><button class="${o.danger?'btn-danger':''}" data-yes>${esc(o.ok||'Aceptar')}</button></div>`,()=>{if(!done){done=true;res(false);}});
@@ -146,7 +173,7 @@ const copyText=async(txt,msg,title)=>{
 
 // ---------- QR para compartir el ranking ----------
 let qrLoad=null;
-const cargarQR=()=>window.QRCode?Promise.resolve(window.QRCode):(qrLoad=qrLoad||new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js';s.onload=()=>window.QRCode?ok(window.QRCode):no(new Error('qr'));s.onerror=()=>{qrLoad=null;no(new Error('qr'));};document.head.appendChild(s);}));
+const cargarQR=()=>window.qrcode?Promise.resolve(window.qrcode):(qrLoad=qrLoad||new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';s.onload=()=>window.qrcode?ok(window.qrcode):no(new Error('qr'));s.onerror=()=>{qrLoad=null;no(new Error('qr'));};document.head.appendChild(s);}));
 const compartir=(titulo,url,after)=>{
   let usado=false;
   const listo=()=>{if(!usado){usado=true;if(after)after();}};
@@ -156,7 +183,7 @@ const compartir=(titulo,url,after)=>{
     <div class="mrow"><button class="sec" data-copy>Copiar enlace</button><button data-open>Abrir ranking</button></div>
     ${navigator.share?'<button class="sec" data-share>Compartir…</button>':''}</div>`);
   const qh=B.body.querySelector('#qrh');
-  cargarQR().then(Q=>Q.toDataURL(url,{margin:1,width:320,color:{dark:'#16181d',light:'#ffffff'}})).then(src=>{if(!document.body.contains(qh))return;const img=new Image();img.src=src;img.alt='QR del ranking';qh.innerHTML='';qh.appendChild(img);}).catch(()=>{if(document.body.contains(qh))qh.innerHTML='<span class="sub">No se pudo crear el QR. Usa el enlace de abajo.</span>';});
+  cargarQR().then(Q=>{const q=Q(0,'M');q.addData(url);q.make();return q.createDataURL(6,2);}).then(src=>{if(!document.body.contains(qh))return;const img=new Image();img.src=src;img.alt='QR del ranking';qh.innerHTML='';qh.appendChild(img);}).catch(()=>{if(document.body.contains(qh))qh.innerHTML='<span class="sub">No se pudo crear el QR. Usa el enlace de abajo.</span>';});
   B.body.querySelector('[data-copy]').onclick=()=>{copyText(url);listo();};
   B.body.querySelector('[data-open]').onclick=()=>{window.open(url,'_blank');listo();};
   const sh=B.body.querySelector('[data-share]');
@@ -180,7 +207,7 @@ const abrirMenu=(btn,items)=>{
   m.onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;const it=items.find(x=>x.k===b.dataset.act);cerrarMenus();if(it&&it.fn)it.fn();};
   requestAnimationFrame(()=>m.classList.add('on'));
 };
-document.addEventListener('click',e=>{if(menuAbierto&&!e.target.closest('.emenu')&&!e.target.closest('[data-menu]'))cerrarMenus();},true);
+document.addEventListener('click',e=>{if(menuAbierto&&!e.target.closest('.emenu')&&!e.target.closest('[data-menu],#orgMenu'))cerrarMenus();},true);
 addEventListener('scroll',cerrarMenus,{passive:true});
 addEventListener('resize',cerrarMenus);
 
@@ -189,6 +216,20 @@ const estadoEv=e=>{
   if(e.pagado===false)return '<span class="badge warn">Pendiente</span>';
   return '<span class="badge ok">Pagado</span>'+(e.juezLink===true?'<span class="badge live"><i></i>En vivo</span>':'');
 };
+async function cambiarVivo(id,val){
+  const ev=MIS.find(x=>x.id===id)||{},pub=pubEv({...ev,juezLink:val});
+  try{const b=db.batch();b.update(db.collection('eventos').doc(id),{juezLink:val});b.set(db.collection('eventos_publicos').doc(id),pub,{merge:true});await b.commit();}
+  catch(x){toast('No se pudo cambiar En vivo ('+(x.code||x.message)+').','err');return false;}
+  await cargaTodo();toast(val?'En vivo activado':'En vivo apagado');return true;
+}
+async function borrarOrg(id){
+  const o=ORGS.find(x=>x.id===id)||{},n=MIS.filter(e=>e.organizacionId===id).length;
+  if(n){toast('Esta organización tiene '+n+' evento(s). Bórralos primero desde Eventos.','err');return false;}
+  if(!(await ask('¿Borrar la organización "'+(o.nombre||'')+'"? Esta acción no se puede deshacer.',{title:'Borrar organización',ok:'Borrar',danger:true})))return false;
+  try{await db.collection('organizaciones').doc(id).delete();}
+  catch(x){toast('No se pudo borrar ('+(x.code||x.message)+').','err');return false;}
+  await cargaTodo();toast('Organización borrada');return true;
+}
 const empty=(icon,title,text,cta)=>`<div class="empty"><div class="eic">${ic(icon)}</div><b>${esc(title)}</b><p>${esc(text)}</p>${cta||''}</div>`;
 
 // ---------- Acciones compartidas de eventos ----------
@@ -217,18 +258,19 @@ function eventoModal({ev=null,orgId='',onSaved=null}={}){
     <form id="fevm">
       ${puedeOrg?`<div class="lab">Organización</div><select name="o" required><option value="">— Elegir organización —</option>${opc}</select>`:`<p class="sub">Organización: <b>${esc((ORGS.find(o=>o.id===oid0)||{}).nombre||'')}</b></p><input type="hidden" name="o" value="${esc(oid0)}">`}
       <div class="lab">Nombre del evento</div><input name="n" placeholder="Ej. CrossFit Open 2026" required value="${esc((ev&&ev.nombre)||'')}" autocomplete="off">
-      ${sup?`<div class="lab">Administradores (opcional)</div><textarea name="a" rows="3" placeholder="Un correo por línea">${esc(((ev&&ev.admins)||[]).join('\n'))}</textarea>`:''}
-      <div class="lab">Jueces por correo (opcional)</div><textarea name="j" rows="3" placeholder="Un correo por línea. También puedes invitarlos con un enlace.">${esc(((ev&&ev.jueces)||[]).join('\n'))}</textarea>
+      ${sup?pplHTML('adm','Administradores (opcional)',(ev&&ev.admins)||[]):''}
+      ${pplHTML('jue','Jueces (opcional). También puedes invitarlos con un enlace.',(ev&&ev.jueces)||[])}
       <div class="mrow"><button type="button" class="sec" data-close>Cancelar</button><button type="submit" id="fevok">${esEdit?'Guardar cambios':'Crear evento'}</button></div>
     </form>`);
   const form=B.body.querySelector('#fevm');
+  setupPpl(B.body);
   form.onsubmit=async e=>{
     e.preventDefault();
-    const f=e.target,j=emails(f.j.value),n=f.n.value.trim(),oid=f.o.value,btn=form.querySelector('#fevok');
+    const f=e.target,j=pplList(form,'jue'),n=f.n.value.trim(),oid=f.o.value,btn=form.querySelector('#fevok');
     if(!n)return toast('Escribe el nombre del evento','err');
     btn.disabled=true;
     if(esEdit){
-      const old=MIS.find(x=>x.id===ev.id)||ev,a=sup&&f.a?emails(f.a.value):(old.admins||[]);
+      const old=MIS.find(x=>x.id===ev.id)||ev,a=sup?[...new Set([mail(),...pplList(form,'adm')])]:(old.admins||[]);
       const dato={nombre:n,admins:a,jueces:j,miembros:[...new Set([...a,...j])]};
       if(sup){if(!oid){btn.disabled=false;return toast('Elige una organización','err');}dato.organizacionId=oid;}
       else if(old.organizacionId)dato.organizacionId=old.organizacionId;
@@ -239,7 +281,7 @@ function eventoModal({ev=null,orgId='',onSaved=null}={}){
       B.close();await cargaTodo();toast('Evento actualizado');if(onSaved)onSaved();else route();return;
     }
     if(!oid){btn.disabled=false;return toast('Elige una organización','err');}
-    const a=sup?(f.a?emails(f.a.value):[mail()]):[mail()],admins=[...new Set([mail(),...a])],miembros=[...new Set([...admins,...j])];
+    const a=sup?pplList(form,'adm'):[mail()],admins=[...new Set([mail(),...a])],miembros=[...new Set([...admins,...j])];
     btn.textContent='Creando…';
     let ref;
     try{ref=await db.collection('eventos').add({nombre:n,organizacionId:oid,admins,jueces:j,miembros,creado:Date.now(),pagado:sup,pago:{estado:sup?'pagado':'pendiente',fecha:sup?Date.now():null}});
@@ -248,6 +290,38 @@ function eventoModal({ev=null,orgId='',onSaved=null}={}){
     B.close();await cargaTodo();
     if(sup){toast('Evento creado');if(onSaved)onSaved();else route();return;}
     location.hash='#/e/'+ref.id+'/pago';
+  };
+}
+function orgModal({org=null,onSaved=null}={}){
+  const esEdit=!!org;
+  const B=modalBox(`<div class="mhead"><h3>${esEdit?'Editar organización':'Crear organización'}</h3><button type="button" class="x" data-close aria-label="Cerrar">✕</button></div>
+    <form id="forgm">
+      <div class="lab">Nombre</div><input name="n" placeholder="Ej. Box Central" required value="${esc((org&&org.nombre)||'')}" autocomplete="off">
+      <div class="lab">Ciudad / sede</div><input name="u" placeholder="Opcional" value="${esc((org&&org.ubicacion)||'')}">
+      <div class="lab">Descripción</div><textarea name="d" rows="2" placeholder="Opcional">${esc((org&&org.descripcion)||'')}</textarea>
+      <div class="lab">Logo</div>${fpHTML()}
+      ${esEdit?pplHTML('orgadm','Administradores',(org&&org.admins)||[]):''}
+      <div class="mrow"><button type="button" class="sec" data-close>Cancelar</button><button type="submit" id="forgok">${esEdit?'Guardar cambios':'Crear organización'}</button></div>
+    </form>`);
+  const form=B.body.querySelector('#forgm');
+  fpSet(B.body.querySelector('.fp'),(org&&org.logo)||'');
+  setupPpl(B.body);
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const f=e.target,n=f.n.value.trim(),btn=form.querySelector('#forgok'),lg=B.body.querySelector('.fp').dataset.v||'';
+    if(!n)return toast('Escribe el nombre de la organización','err');
+    btn.disabled=true;btn.textContent='Guardando…';
+    if(esEdit){
+      const adm=[...new Set([mail(),...pplList(form,'orgadm')])],mie=[...new Set([...(org.miembros||[]),...adm])];
+      try{await db.collection('organizaciones').doc(org.id).update({nombre:n,ubicacion:f.u.value.trim(),descripcion:f.d.value.trim(),logo:lg,admins:adm,miembros:mie});}
+      catch(x){btn.disabled=false;btn.textContent='Guardar cambios';return toast('No se pudo guardar ('+(x.code||x.message)+').','err');}
+      for(const ev of MIS.filter(e=>e.organizacionId===org.id)){try{await db.collection('eventos_publicos').doc(ev.id).set({...pubEv(ev),logo:lg,orgNombre:n},{merge:true});}catch(x){}}
+      B.close();await cargaTodo();toast('Organización actualizada');if(onSaved)onSaved();else route();return;
+    }
+    let ref;
+    try{ref=await db.collection('organizaciones').add({nombre:n,ubicacion:f.u.value.trim(),descripcion:f.d.value.trim(),logo:lg,admins:[mail()],miembros:[mail()],creado:Date.now(),createdAt:firebase.firestore.FieldValue.serverTimestamp()});}
+    catch(x){btn.disabled=false;btn.textContent='Crear organización';return toast('No se pudo crear ('+(x.code||x.message)+').'+(x.code==='permission-denied'?' Verifica tu correo.':''),'err');}
+    B.close();await cargaTodo();toast('Organización creada');location.hash='#/o/'+ref.id;
   };
 }
 const bloqueSum=(r,p)=>{
@@ -260,7 +334,7 @@ const bloqueSum=(r,p)=>{
   <p class="rt">${b.rutina.map(e=>esc(ser(e))).join(' · ')}</p>
   <div class="kp"><div><b>${amr?vc+' + '+vi+'%':fr(w)+'/'+T_}</b><span>${amr?'vueltas':'repeticiones'}</span></div><div><b>${r.nulas||0}</b><span>nulas</span></div><div><b>${fmtD(r.tiempo||0)}</b><span>tiempo</span></div><div><b>${r.rompe||0}</b><span>rupturas</span></div></div>
   ${amr?'':`<div class="tw"><table><tr><th>Ejercicio</th><th>Logrado</th><th>Tiempo</th></tr>${filas}</table></div>`}
-  <p class="sub">${r.completo?'Rutina completa':(r.done?'Time cap / terminada':'En curso')} · Juez: ${esc(r.juez||'—')}</p></section>`;
+  <p class="sub">${r.completo?'Rutina completa':(r.done?'Terminada':'En curso')} · Juez: ${esc(r.juez||'—')}</p></section>`;
 };
 const nav=()=>{const h=location.hash||'#/',L=[];
   if(EV){L.push([evHash('ranking'),'trophy','Ranking'],[evHash('atletas'),'users','Atletas']);
@@ -299,6 +373,7 @@ auth.onAuthStateChanged(async u=>{user=u;await cargaTodo();const nx=u?(()=>{try{
 addEventListener('hashchange',route);
 function route(){
   unsub.forEach(f=>f());unsub=[];
+  winAbierto=null;document.querySelectorAll('.modal').forEach(m=>m.remove());document.body.classList.remove('modal-open');
   const h=location.hash||'#/',m=h.match(/^#\/e\/([^\/]+)(?:\/(.*))?$/),mo=h.match(/^#\/o\/([^\/]+)/);
   ORG='';
   if(m){EV=decodeURIComponent(m[1]);const r=m[2]||'ranking';
@@ -348,23 +423,18 @@ function eventos(){
   const soyOrg=ORGS.some(o=>(o.admins||[]).includes(mail()))||MIS.some(e=>(e.admins||[]).includes(mail()));
   const guia=!sup&&(soyOrg||!MIS.length);
   app.innerHTML=nav()+`<div class="wrap">
-    ${user&&!user.emailVerified?`<div class="desc"><b>Verifica tu correo</b><p>Te enviamos un correo a ${esc(mail())}. Verifícalo para crear organizaciones y eventos.</p><button class="sec" id="ver">Ya verifiqué</button> <button class="sec" id="rever">Reenviar correo</button></div>`:''}
+    ${user&&!user.emailVerified?`<div class="desc"><b>Verifica tu correo</b><p>Te enviamos un correo a ${esc(maskMail(mail()))}. Verifícalo para crear organizaciones y eventos.</p><button class="sec" id="ver">Ya verifiqué</button> <button class="sec" id="rever">Reenviar correo</button></div>`:''}
     <div id="pc"></div>
     <div class="hrow"><h2>Mis eventos</h2>${ORGS.length?`<button class="mini" id="nev">${ic('plus')}Nuevo</button>`:''}</div>
     <ul id="le"></ul>
     ${!ORGS.length?`<div class="desc"><b>Falta tu organización</b><p>Todo evento pertenece a una organización. Crea la primera para poder publicar competencias.</p><a class="btnlink" href="#/organizaciones">${ic('building')}Crear organización</a></div>`:''}
-    ${sup?`<details class="ad tools"><summary><h2>Herramientas de superadministrador</h2></summary><div class="ab">
-      <h3 class="gt">Respaldo</h3><button class="sec" id="resp">${ic('download')}Descargar respaldo completo</button>
-      <h3 class="gt">Datos públicos</h3><p class="sub">Prepara el ranking público y limpia los correos antiguos de jueces. Hazlo una vez después de actualizar.</p><button class="sec" id="rep">Preparar datos públicos</button>
-      <h3 class="gt">Datos anteriores</h3><select id="mgs"></select><button class="sec" id="mig">Asignar los datos sin evento a este evento</button>
-    </div></details>`:''}
+    ${sup?`<div class="hrow"><h2>Superadministrador</h2><button class="mini sec" id="tools">${ic('sliders')}Herramientas</button></div>`:''}
   </div>`;
   const pinta=()=>{
     $('#le').innerHTML=MIS.map(e=>{
       const soyAdmin=sup||(e.admins||[]).includes(mail()),rol=sup?'Superadministrador':soyAdmin?'Administrador':'Juez',org=ORGS.find(o=>o.id===e.organizacionId);
       return `<li class="evcard"><a class="evl" href="#/e/${e.id}/${soyAdmin?'admin':'juez'}"><span class="evnm"><b>${esc(e.nombre)}</b><small>${org?esc(org.nombre)+' · ':''}${rol}</small></span><span class="evbadges">${estadoEv(e)}</span></a><button class="dots" data-menu="${e.id}" aria-label="Acciones de ${esc(e.nombre)}">⋯</button></li>`;
     }).join('')||`<li class="plain">${empty('calendar','Aún no tienes eventos',ORGS.length?'Crea tu primer evento y comparte el ranking con tus atletas.':'Primero crea una organización para poder crear eventos.',ORGS.length?`<button class="sec" data-new>${ic('plus')}Crear evento</button>`:`<a class="btnlink" href="#/organizaciones">${ic('building')}Crear organización</a>`)}</li>`;
-    const mg=$('#mgs');if(mg)mg.innerHTML=MIS.map(e=>`<option value="${e.id}">${esc(e.nombre)}</option>`).join('');
   };
   const items=e=>{
     const soyAdmin=sup||(e.admins||[]).includes(mail()),pagado=e.pagado!==false,L=[
@@ -373,6 +443,7 @@ function eventos(){
       {k:'cp',t:'Copiar enlace del ranking',ic:'link',fn:()=>copyText(rankLink(e.id))}
     ];
     if(soyAdmin&&e.juezLink)L.push({k:'uj',t:'Copiar enlace para jueces',ic:'users',fn:()=>copyText(juezLink(e.id),'Enlace para jueces copiado')});
+    if(soyAdmin)L.push({k:'live',t:e.juezLink?'Apagar En vivo':'Activar En vivo',ic:'timer',fn:async()=>{if(await cambiarVivo(e.id,e.juezLink!==true))pinta();}});
     if(soyAdmin&&!pagado)L.push({k:'pg',t:'Activar / pagar evento',ic:'alert',fn:()=>location.hash='#/e/'+e.id+'/pago'});
     if(sup&&!pagado)L.push({k:'ok',t:'Marcar como pagado',ic:'trophy',fn:async()=>{if(await ask('¿Marcar este evento como pagado y desbloquear su panel?',{title:'Marcar pagado',ok:'Marcar pagado'})){await cambiarPago(e.id,true);pinta();}}});
     if(soyAdmin)L.push({k:'ed',t:'Editar evento',ic:'sliders',fn:()=>eventoModal({ev:e,onSaved:pinta})});
@@ -399,7 +470,7 @@ function eventos(){
   };
   pinta();pintaCk();
   const ver=$('#ver');if(ver)ver.onclick=async()=>{await user.reload().catch(()=>{});if(user.emailVerified){await user.getIdToken(true).catch(()=>{});await cargaTodo();route();}else toast('Todavía no aparece verificado. Abre el correo y toca el enlace.','err');};
-  const rever=$('#rever');if(rever)rever.onclick=async()=>{try{await user.sendEmailVerification();toast('Correo reenviado a '+mail());}catch(x){toast('No se pudo reenviar ('+(x.code||x.message)+').','err');}};
+  const rever=$('#rever');if(rever)rever.onclick=async()=>{try{await user.sendEmailVerification();toast('Correo reenviado a '+maskMail(mail()));}catch(x){toast('No se pudo reenviar ('+(x.code||x.message)+').','err');}};
   const nev=$('#nev');if(nev)nev.onclick=()=>eventoModal({onSaved:pinta});
   $('#le').onclick=async e=>{
     const mb=e.target.closest('[data-menu]');
@@ -407,37 +478,48 @@ function eventos(){
     if(e.target.closest('[data-new]'))return eventoModal({onSaved:pinta});
   };
   if(sup){
-    $('#resp').onclick=respaldar;
-    $('#rep').onclick=reparaPublicos;
-    $('#mig').onclick=async()=>{const id=$('#mgs').value;if(!id)return toast('Crea primero un evento.','err');if(!(await ask('¿Asignar todos los atletas, categorías y resultados que no tienen evento al evento elegido?',{title:'Asignar datos anteriores',ok:'Asignar'})))return;let n=0;
-      try{for(const c of ['atletas','pruebas','resultados']){const sn=await db.collection(c).get();const ds=sn.docs.filter(d=>!d.data().evento);for(let i=0;i<ds.length;i+=400){const b=db.batch();ds.slice(i,i+400).forEach(d=>b.update(d.ref,{evento:id}));await b.commit();n+=Math.min(400,ds.length-i);}}}catch(x){return toast('No se pudo asignar ('+(x.code||x.message)+').','err');}
-      toast('Listo: '+n+' documentos asignados.');};
+    $('#tools').onclick=()=>{
+      const B=modalBox(`<div class="mhead"><h3>Herramientas</h3><button type="button" class="x" data-close aria-label="Cerrar">✕</button></div>
+        <h3 class="gt">Respaldo</h3><button class="sec" id="resp">${ic('download')}Descargar respaldo completo</button>
+        <h3 class="gt">Datos públicos</h3><p class="sub">Prepara el ranking público y limpia los correos antiguos de jueces. Hazlo una vez después de actualizar.</p><button class="sec" id="rep">Preparar datos públicos</button>
+        <h3 class="gt">Datos anteriores</h3><select id="mgs">${MIS.map(e=>`<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select><button class="sec" id="mig">Asignar los datos sin evento a este evento</button>
+        <div class="mrow"><button class="sec" data-close>Cerrar</button></div>`);
+      B.body.querySelector('#resp').onclick=respaldar;
+      B.body.querySelector('#rep').onclick=reparaPublicos;
+      B.body.querySelector('#mig').onclick=async()=>{const sel=B.body.querySelector('#mgs'),id=sel&&sel.value;if(!id)return toast('Crea primero un evento.','err');if(!(await ask('¿Asignar todos los atletas, categorías y resultados que no tienen evento al evento elegido?',{title:'Asignar datos anteriores',ok:'Asignar'})))return;let n=0;
+        try{for(const c of ['atletas','pruebas','resultados']){const sn=await db.collection(c).get();const ds=sn.docs.filter(d=>!d.data().evento);for(let i=0;i<ds.length;i+=400){const b=db.batch();ds.slice(i,i+400).forEach(d=>b.update(d.ref,{evento:id}));await b.commit();n+=Math.min(400,ds.length-i);}}}catch(x){return toast('No se pudo asignar ('+(x.code||x.message)+').','err');}
+        B.close();toast('Listo: '+n+' documentos asignados.');};
+    };
   }
 }
 function organizaciones(){
-  EV='';ORG='';
+  EV='';ORG='';const sup=isSuper();
   app.innerHTML=nav()+`<div class="wrap">
-    ${user&&!user.emailVerified?`<div class="desc"><b>Verifica tu correo</b><p>Te enviamos un correo a ${esc(mail())}. Verifícalo para crear organizaciones y eventos.</p><button class="sec" id="ver">Ya verifiqué</button> <button class="sec" id="rever">Reenviar correo</button></div>`:''}
-    <h2>Mis organizaciones</h2><ul id="lo"></ul>
-    <details class="ad" id="do"${ORGS.length?'':' open'}><summary><h2>Crear organización</h2></summary><div class="ab">
-      <form id="fo"><input name="n" placeholder="Nombre de la organización" required><input name="u" placeholder="Ciudad / sede"><textarea name="d" rows="2" placeholder="Descripción (opcional)"></textarea>${fpHTML()}<button>Crear organización</button></form>
-      <p class="sub">Cada organización agrupa y financia sus competencias. Tú quedas como administrador.</p>
-    </div></details>
+    ${user&&!user.emailVerified?`<div class="desc"><b>Verifica tu correo</b><p>Te enviamos un correo a ${esc(maskMail(mail()))}. Verifícalo para crear organizaciones y eventos.</p><button class="sec" id="ver">Ya verifiqué</button> <button class="sec" id="rever">Reenviar correo</button></div>`:''}
+    <div class="hrow"><h2>Mis organizaciones</h2><button class="mini" id="orgNew">${ic('plus')}Nueva</button></div>
+    <ul id="lo"></ul>
     <p class="sub"><a href="#/eventos">Ver mis eventos</a></p></div>`;
   const pinta=()=>{
     $('#lo').innerHTML=ORGS.map(o=>{
       const n=MIS.filter(e=>e.organizacionId===o.id).length;
-      return `<li><a class="evl" href="#/o/${o.id}"><b>${esc(o.nombre)}</b><small>${esc(o.ubicacion||'Sin sede')} · ${n} evento(s)</small></a>${ic('chev')}</li>`;
-    }).join('')||`<li class="plain">${empty('building','Aún no tienes organizaciones','Crea la primera para agrupar tus eventos bajo tu marca.','<button class="sec" id="emptyOrg">'+ic('plus')+'Crear organización</button>')}</li>`;
+      return `<li class="evcard"><a class="evl" href="#/o/${o.id}"><span class="orgnm">${av(o.logo)}<span class="evnm"><b>${esc(o.nombre)}</b><small>${esc(o.ubicacion||'Sin sede')} · ${n} evento(s)</small></span></span>${ic('chev')}</a><button class="dots" data-omenu="${o.id}" aria-label="Acciones de ${esc(o.nombre)}">⋯</button></li>`;
+    }).join('')||`<li class="plain">${empty('building','Aún no tienes organizaciones','Crea la primera para agrupar tus eventos bajo tu marca.',`<button class="sec" data-onew>${ic('plus')}Crear organización</button>`)}</li>`;
+  };
+  const items=o=>{
+    const adm=sup||(o.admins||[]).includes(mail()),L=[{k:'abrir',t:'Abrir organización',ic:'chev',fn:()=>location.hash='#/o/'+o.id}];
+    if(adm)L.push({k:'ed',t:'Editar organización',ic:'sliders',fn:()=>orgModal({org:o,onSaved:pinta})});
+    if(sup)L.push({sep:1},{k:'del',t:'Borrar organización',ic:'ban',danger:true,fn:async()=>{if(await borrarOrg(o.id))pinta();}});
+    return L;
   };
   pinta();
-  const eo=$('#emptyOrg');if(eo)eo.onclick=()=>{const d=$('#do');d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'});};
-  const ver=$('#ver');if(ver)ver.onclick=async()=>{await user.reload().catch(()=>{});if(user.emailVerified){await user.getIdToken(true).catch(()=>{});await cargaTodo();route();}else toast('Todavía no aparece verificado. Abre el correo y toca el enlace.','err');};
-  const rever=$('#rever');if(rever)rever.onclick=async()=>{try{await user.sendEmailVerification();toast('Correo reenviado a '+mail());}catch(x){toast('No se pudo reenviar ('+(x.code||x.message)+').','err');}};
-  $('#fo').onsubmit=async e=>{e.preventDefault();const f=e.target,n=f.n.value.trim();if(!n)return toast('Escribe el nombre de la organización','err');
-    try{const ref=await db.collection('organizaciones').add({nombre:n,ubicacion:f.u.value.trim(),descripcion:f.d.value.trim(),logo:$('#fo .fp').dataset.v||'',admins:[mail()],miembros:[mail()],creado:Date.now(),createdAt:firebase.firestore.FieldValue.serverTimestamp()});await cargaTodo();toast('Organización creada');location.hash='#/o/'+ref.id;}
-    catch(x){toast('No se pudo crear la organización ('+(x.code||x.message)+').'+(x.code==='permission-denied'?' Verifica tu correo.':''),'err');}
+  $('#orgNew').onclick=()=>orgModal();
+  $('#lo').onclick=e=>{
+    const mb=e.target.closest('[data-omenu]');
+    if(mb){const o=ORGS.find(x=>x.id===mb.dataset.omenu);if(o)abrirMenu(mb,items(o));return;}
+    if(e.target.closest('[data-onew]'))return orgModal();
   };
+  const ver=$('#ver');if(ver)ver.onclick=async()=>{await user.reload().catch(()=>{});if(user.emailVerified){await user.getIdToken(true).catch(()=>{});await cargaTodo();route();}else toast('Todavía no aparece verificado. Abre el correo y toca el enlace.','err');};
+  const rever=$('#rever');if(rever)rever.onclick=async()=>{try{await user.sendEmailVerification();toast('Correo reenviado a '+maskMail(mail()));}catch(x){toast('No se pudo reenviar ('+(x.code||x.message)+').','err');}};
 }
 function organizacion(){
   EV='';const sup=isSuper();
@@ -446,13 +528,11 @@ function organizacion(){
   const adm=sup||(o.admins||[]).includes(mail());
   const evs0=MIS.filter(e=>e.organizacionId===ORG),porPagar=evs0.filter(e=>e.pagado===false).length;
   app.innerHTML=nav()+`<div class="wrap">
-    <div class="hero">${av(o.logo,'lg')}<div><h2>${esc(o.nombre)}</h2><div class="tags">${[o.ubicacion].filter(Boolean).map(x=>`<span class="tag lt">${esc(x)}</span>`).join('')}</div></div></div>
+    <div class="hero">${av(o.logo,'lg')}<div><h2>${esc(o.nombre)}</h2><div class="tags">${[o.ubicacion].filter(Boolean).map(x=>`<span class="tag lt">${esc(x)}</span>`).join('')}</div></div>${adm?`<button class="dots" id="orgMenu" aria-label="Acciones de la organización">⋯</button>`:''}</div>
     ${o.descripcion?`<p class="desc">${esc(o.descripcion)}</p>`:''}
     <div class="hrow"><h2>Eventos</h2>${adm?`<button class="mini" id="nev">${ic('plus')}Nuevo</button>`:''}</div>
     <p class="sub">${evs0.length} evento(s)${porPagar?' · <b style="color:var(--wine)">'+porPagar+' por pagar</b>':''}</p><ul id="le"></ul>
-    ${adm?`<details class="ad" id="ded"><summary><h2>Editar organización</h2></summary><div class="ab"><form id="fod"><input name="n" placeholder="Nombre" value="${esc(o.nombre)}" required><input name="u" placeholder="Ciudad / sede" value="${esc(o.ubicacion||'')}"><textarea name="d" rows="2" placeholder="Descripción">${esc(o.descripcion||'')}</textarea>${fpHTML()}<textarea name="ad" rows="2" placeholder="Administradores de la organización (un correo por línea)">${esc((o.admins||[]).join('\n'))}</textarea><button>Guardar organización</button></form><p class="sub">Los administradores pueden crear eventos y editar esta organización.</p></div></details>`:''}
     <p class="sub"><a href="#/organizaciones">← Mis organizaciones</a> · <a href="#/eventos">Mis eventos</a></p></div>`;
-  if(adm&&o.logo)fpSet($('#fod .fp'),o.logo);
   const pinta=()=>{
     const evs=MIS.filter(e=>e.organizacionId===ORG);
     $('#le').innerHTML=evs.map(e=>{
@@ -467,6 +547,7 @@ function organizacion(){
       {k:'cp',t:'Copiar enlace del ranking',ic:'link',fn:()=>copyText(rankLink(e.id))}
     ];
     if(soyAdmin&&e.juezLink)L.push({k:'uj',t:'Copiar enlace para jueces',ic:'users',fn:()=>copyText(juezLink(e.id),'Enlace para jueces copiado')});
+    if(soyAdmin)L.push({k:'live',t:e.juezLink?'Apagar En vivo':'Activar En vivo',ic:'timer',fn:async()=>{if(await cambiarVivo(e.id,e.juezLink!==true))route();}});
     if(soyAdmin&&!pagado)L.push({k:'pg',t:'Activar / pagar evento',ic:'alert',fn:()=>location.hash='#/e/'+e.id+'/pago'});
     if(sup&&!pagado)L.push({k:'ok',t:'Marcar como pagado',ic:'trophy',fn:async()=>{if(await ask('¿Marcar este evento como pagado y desbloquear su panel?',{title:'Marcar pagado',ok:'Marcar pagado'})){await cambiarPago(e.id,true);route();}}});
     if(soyAdmin)L.push({k:'ed',t:'Editar evento',ic:'sliders',fn:()=>eventoModal({ev:e,onSaved:()=>route()})});
@@ -475,18 +556,16 @@ function organizacion(){
   };
   pinta();
   const nev=$('#nev');if(nev)nev.onclick=()=>eventoModal({orgId:ORG,onSaved:()=>route()});
+  const om=$('#orgMenu');
+  if(om)om.onclick=()=>{
+    const it=[{k:'ed',t:'Editar organización',ic:'sliders',fn:()=>orgModal({org:o,onSaved:()=>route()})}];
+    if(sup)it.push({sep:1},{k:'del',t:'Borrar organización',ic:'ban',danger:true,fn:async()=>{if(await borrarOrg(ORG))location.hash='#/organizaciones';}});
+    abrirMenu(om,it);
+  };
   $('#le').onclick=async e=>{
     const mb=e.target.closest('[data-menu]');
     if(mb){const ev=MIS.find(x=>x.id===mb.dataset.menu);if(ev)abrirMenu(mb,items(ev));return;}
     if(e.target.closest('[data-new]'))return eventoModal({orgId:ORG,onSaved:()=>route()});
-  };
-  const fod=$('#fod');
-  if(fod)fod.onsubmit=async e=>{e.preventDefault();const f=e.target,n=f.n.value.trim();if(!n)return toast('Escribe el nombre de la organización','err');
-    const adm=[...new Set([mail(),...emails(f.ad.value)])],mie=[...new Set([...(o.miembros||[]),...adm])],lg=$('#fod .fp').dataset.v||'';
-    try{await db.collection('organizaciones').doc(ORG).update({nombre:n,ubicacion:f.u.value.trim(),descripcion:f.d.value.trim(),logo:lg,admins:adm,miembros:mie});}
-    catch(x){return toast('No se pudo guardar ('+(x.code||x.message)+').','err');}
-    for(const ev of MIS.filter(e=>e.organizacionId===ORG)){try{await db.collection('eventos_publicos').doc(ev.id).set({...pubEv(ev),logo:lg,orgNombre:n},{merge:true});}catch(x){}}
-    await cargaTodo();toast('Organización actualizada');route();
   };
 }
 function unirse(){
@@ -499,7 +578,7 @@ function unirse(){
     if(e.juezLink!==true){ui().innerHTML=`<h2>${nombre}</h2><p class="sub">El organizador aún no abrió el registro de jueces para este evento. Pídele el enlace bueno.</p>`;return;}
     const soy=MIS.some(x=>x.id===EV);
     ui().innerHTML=`<h2>${nombre}</h2>
-      <div class="desc"><b>Invitación para jueces</b><p>Al unirte podrás capturar repeticiones y tiempos de los atletas. Entras con el correo <b>${esc(mail())}</b>.</p></div>
+      <div class="desc"><b>Invitación para jueces</b><p>Al unirte podrás capturar repeticiones y tiempos de los atletas. Entrarás con tu cuenta de Jueceo.</p></div>
       ${soy?'<p class="sub">Ya estás asignado a este evento.</p><button id="uj">Ir a juzgar</button>':'<button id="uj">Unirme como juez</button>'}
       <p class="sub"><a href="#/e/${EV}/ranking">Ver ranking público</a></p>`;
     const b=$('#uj');
@@ -580,9 +659,21 @@ function registro(){
 
 function admin(){
   let ed=null,eda=null,edj=null,DD=null,rc=null;
-  const sec=(id,t,b)=>`<details class="ad" id="${id}"><summary><h2>${t}</h2></summary><div class="ab">${b}</div></details>`;
-  app.innerHTML=nav()+`<div class="wrap">`
-   +sec('se','Evento e invitación de jueces',`<form id="fev">
+  const ev=MIS.find(x=>x.id===EV)||{},org=ORGS.find(o=>o.id===ev.organizacionId);
+  const win=(id,t,b)=>`<div class="win" id="win-${id}" role="dialog" aria-modal="true" aria-label="${esc(t)}"><div class="wbox"><div class="whead"><h3>${t}</h3><button type="button" class="x" data-wclose aria-label="Cerrar">✕</button></div><div class="wbody">${b}</div></div></div>`;
+  const card=(id,icon,t,d,n)=>`<button type="button" class="tool" data-win="${id}"><span class="tic">${ic(icon)}</span><span class="ttx"><b>${t}</b><small>${d}</small></span>${n?`<span class="tnum" id="cnt-${n}">—</span>`:''}${ic('chev')}</button>`;
+  app.innerHTML=nav()+`<div class="wrap">
+    <div class="hero"><div><h2>${esc(ev.nombre||'Panel del evento')}</h2><p class="sub">${org?esc(org.nombre)+' · ':''}Administración del evento</p></div></div>
+    <div class="toolgrid">
+      ${card('se','link','Evento e invitación','Nombre, banner y enlace para jueces','se')}
+      ${card('sa','users','Atletas','Inscripciones, fotos y categorías','a')}
+      ${card('sp','sliders','Categorías','Rutinas, bloques y forma de puntuar','p')}
+      ${card('sr','trophy','Resultados','Ranking, filtros y exportación','r')}
+      ${card('sj','user','Jueces','Conteos registrados en este evento','j')}
+    </div>
+    <p class="sub">Los cambios se guardan en la nube y aparecen al instante en el ranking.</p>
+  </div>`
+   +win('se','Evento e invitación de jueces',`<form id="fev">
       <label class="chk"><input type="checkbox" name="jl"> Permitir que los jueces se unan con el enlace</label>
       <p class="sub">Comparte el enlace con tus jueces. Al abrirlo, cada uno entra con su cuenta y se agrega solo, sin que escribas correos.</p>
       <button type="button" class="sec" id="cjl">${ic('link')}Copiar enlace para jueces</button>
@@ -590,12 +681,12 @@ function admin(){
       ${fpHTML('banner')}
       <button>Guardar evento</button>
     </form>`)
-   +sec('sa','Atletas',`<form id="fa"><div class="row"><input name="n" placeholder="Nombre" required><select name="c" id="ac"></select></div><div class="row"><input name="l" placeholder="De dónde es"><input name="g" placeholder="Club / gym"><input name="e" type="number" min="1" placeholder="Edad"></div><textarea name="d" rows="2" placeholder="Descripción (opcional)"></textarea>${fpHTML()}<button id="gat">Guardar atleta</button></form><ul id="la"></ul>`)
-   +sec('sp','Categorías',`<form id="fp"><input name="n" placeholder="Nombre de la categoría" required><select name="pun"><option value="reps">Puntuación por repeticiones (1 punto por repetición)</option><option value="pct">Puntuación por porcentaje (100 = rutina completa)</option></select><div id="bl"></div><button type="button" id="ab" class="sec">${ic('plus')}Agregar bloque</button><button id="gpr">Guardar categoría</button></form><ul id="lp"></ul>`)
-   +sec('sr','Resultados',`<button class="sec" id="exp">${ic('download')}Exportar a Excel</button><div class="chips" id="rch"></div><ul id="lr"></ul>`)
-   +sec('sj','Jueces',`<p class="sub">Aquí aparecen los jueces que ya registraron al menos un conteo en este evento.</p><form id="fj" hidden><input name="n" placeholder="Nombre del juez" required>${fpHTML()}<button>Guardar juez</button></form><ul id="lj"></ul>`)+`</div>`;
+   +win('sa','Atletas',`<form id="fa"><div class="row"><input name="n" placeholder="Nombre" required><select name="c" id="ac"></select></div><div class="row"><input name="l" placeholder="De dónde es"><input name="g" placeholder="Club / gym"><input name="e" type="number" min="1" placeholder="Edad"></div><textarea name="d" rows="2" placeholder="Descripción (opcional)"></textarea>${fpHTML()}<button id="gat">Guardar atleta</button></form><ul id="la"></ul>`)
+   +win('sp','Categorías',`<form id="fp"><input name="n" placeholder="Nombre de la categoría" required><select name="pun"><option value="reps">Puntuación por repeticiones (1 punto por repetición)</option><option value="pct">Puntuación por porcentaje (100 = rutina completa)</option></select><div id="bl"></div><button type="button" id="ab" class="sec">${ic('plus')}Agregar bloque</button><button id="gpr">Guardar categoría</button></form><ul id="lp"></ul>`)
+   +win('sr','Resultados',`<button class="sec" id="exp">${ic('download')}Exportar a Excel</button><div class="chips" id="rch"></div><ul id="lr"></ul>`)
+   +win('sj','Jueces',`<p class="sub">Aquí aparecen los jueces que ya registraron al menos un conteo en este evento.</p><form id="fj" hidden><input name="n" placeholder="Nombre del juez" required>${fpHTML()}<button>Guardar juez</button></form><ul id="lj"></ul>`);
   const addB=b=>{const d=document.createElement('div');d.className='blq';
-    d.innerHTML=`<div class="row"><select class="tp"><option value="cap">Time Cap</option><option value="amrap">AMRAP</option><option value="libre">Sin tiempo</option></select><input class="cp" type="number" min="0.5" step="0.5" placeholder="Minutos"></div><input class="mv" type="number" min="1" placeholder="Opcional (AMRAP): segundos sin hacer una rep para pasar al siguiente ejercicio"><textarea rows="5" placeholder="Un ejercicio por línea:&#10;Sentadillas 20&#10;Handstand 30s / Burpees 5"></textarea><button type="button" class="del">Quitar bloque</button>`;
+    d.innerHTML=`<div class="row"><select class="tp"><option value="cap">FOR TIME</option><option value="amrap">AMRAP</option><option value="libre">Sin tiempo</option></select><input class="cp" type="number" min="0.5" step="0.5" placeholder="Minutos"></div><input class="mv" type="number" min="1" placeholder="Opcional (AMRAP): segundos sin hacer una rep para pasar al siguiente ejercicio"><textarea rows="5" placeholder="Un ejercicio por línea:&#10;Sentadillas 20&#10;Handstand 30s / Burpees 5"></textarea><button type="button" class="del">Quitar bloque</button>`;
     const tp=d.querySelector('.tp'),cp=d.querySelector('.cp'),mv=d.querySelector('.mv'),sh=()=>{cp.hidden=tp.value==='libre';mv.hidden=tp.value!=='amrap';};
     tp.onchange=sh;d.querySelector('.del').onclick=()=>{if($('#bl').children.length>1)d.remove();};
     if(b){tp.value=b.tipo;cp.value=b.cap?b.cap/60:'';mv.value=b.mueve||'';d.querySelector('textarea').value=b.rutina.map(ser).join('\n');}
@@ -604,7 +695,6 @@ function admin(){
   const rsP=()=>{ed=null;const f=$('#fp');f.n.value='';f.pun.value='reps';$('#bl').innerHTML='';addB();$('#gpr').textContent='Guardar categoría';};
   const rsJ=()=>{edj=null;$('#fj').hidden=true;};
   rsP();
-  document.querySelectorAll('.ad').forEach(d=>d.addEventListener('toggle',()=>{if(!d.open){const f={sa:rsA,sp:rsP,sj:rsJ}[d.id];if(f)f();}}));
   const drawR=D=>{
     if(rc===null&&D.ok.p)rc=(D.p[0]||{}).id||'';else if(rc&&!D.p.some(p=>p.id===rc))rc='';
     $('#rch').innerHTML=`<button class="chip${!rc?' on':''}" data-rc="">Todas</button>`+D.p.map(p=>`<button class="chip${p.id===rc?' on':''}" data-rc="${p.id}">${esc(p.nombre)}</button>`).join('');
@@ -618,8 +708,11 @@ function admin(){
     if([...ac.options].some(o=>o.value===cur))ac.value=cur;
     $('#la').innerHTML=D.a.map(a=>li(a.nombre,[a.cat,a.club,a.lugar].filter(Boolean).join(' · ')||'Sin datos','atletas',a.id,1)).join('')||'<li>Aún no hay atletas</li>';
     $('#lp').innerHTML=D.p.map(p=>li(p.nombre,(p.pun==='pct'?'Porcentaje · ':'Repeticiones · ')+bl(p).map(b=>TN[b.tipo]+(b.cap?' '+fmt(b.cap):'')+': '+b.rutina.map(e=>e.nombre+' '+(e.reps||fmtS(e.seg))).join(', ')).join(' | '),'pruebas',p.id,1)).join('')||'<li>Aún no hay categorías</li>';
-    const juids=[...new Set(D.r.map(r=>r.juezUid).filter(Boolean))];
-    $('#lj').innerHTML=D.j.filter(j=>juids.includes(j.id)).map(j=>`<li><span class="nm">${av(j.foto)}<b>${esc(j.nombre)}</b></span>${isSuper()?`<span><button class="del" data-edj="${j.id}">Editar</button><button class="del" data-c="jueces" data-id="${j.id}">Borrar</button></span>`:''}</li>`).join('')||'<li>Aún no hay conteos de jueces en este evento</li>';
+    const juids=[...new Set(D.r.map(r=>r.juezUid).filter(Boolean))],jlist=D.j.filter(j=>juids.includes(j.id));
+    $('#lj').innerHTML=jlist.map(j=>`<li><span class="nm">${av(j.foto)}<b>${esc(j.nombre)}</b></span>${isSuper()?`<span><button class="del" data-edj="${j.id}">Editar</button><button class="del" data-c="jueces" data-id="${j.id}">Borrar</button></span>`:''}</li>`).join('')||'<li>Aún no hay conteos de jueces en este evento</li>';
+    const setN=(k,v)=>{const x=document.getElementById('cnt-'+k);if(x)x.textContent=v;};
+    setN('a',D.a.length);setN('p',D.p.length);setN('r',D.r.length);setN('j',jlist.length);
+    setN('se',D.ev&&D.ev.nombre?(D.ev.pagado===false?'Pendiente':D.ev.juezLink===true?'En vivo':'Publicado'):'Sin publicar');
     drawR(D);
   },true);
   $('#ab').onclick=()=>addB();
@@ -628,28 +721,28 @@ function admin(){
     const pub=pubEv({...ev,banner:ban,juezLink:f.jl.checked});
     try{const b=db.batch();b.update(db.collection('eventos').doc(EV),{juezLink:f.jl.checked,banner:ban});b.set(db.collection('eventos_publicos').doc(EV),pub,{merge:true});await b.commit();}
     catch(x){return toast('No se pudo guardar ('+(x.code||x.message)+').','err');}
-    await cargaTodo();
+    await cargaTodo();cerrarWin();
     toast(f.jl.checked?'Guardado. El enlace de jueces ya está activo.':'Guardado. El enlace de jueces quedó desactivado.');
   };
   $('#rch').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;rc=b.dataset.rc;drawR(DD);};
   $('#exp').onclick=()=>exportar(DD,rc);
 
-  $('#la').onclick=e=>{const id=e.target.dataset.ed;if(!id)return;const a=DD.a.find(x=>x.id===id),f=$('#fa');eda=id;f.n.value=a.nombre;$('#ac').value=a.cat||'';f.l.value=a.lugar||'';f.g.value=a.club||'';f.e.value=a.edad||'';f.d.value=a.desc||'';fpSet($('#fa .fp'),a.foto||'');$('#gat').textContent='Guardar cambios de '+a.nombre;scrollTo(0,$('#sa').offsetTop);};
-  $('#lp').onclick=e=>{const id=e.target.dataset.ed;if(!id)return;const p=DD.p.find(x=>x.id===id),f=$('#fp');ed=id;f.n.value=p.nombre;f.pun.value=p.pun||'reps';$('#bl').innerHTML='';bl(p).forEach(addB);$('#gpr').textContent='Guardar cambios de '+p.nombre;scrollTo(0,$('#sp').offsetTop);};
-  $('#lj').onclick=e=>{const id=e.target.dataset.edj;if(!id)return;const j=DD.j.find(x=>x.id===id),f=$('#fj');edj=id;f.hidden=false;f.n.value=j.nombre;fpSet($('#fj .fp'),j.foto||'');};
+  $('#la').onclick=e=>{const id=e.target.dataset.ed;if(!id)return;const a=DD.a.find(x=>x.id===id),f=$('#fa');eda=id;f.n.value=a.nombre;$('#ac').value=a.cat||'';f.l.value=a.lugar||'';f.g.value=a.club||'';f.e.value=a.edad||'';f.d.value=a.desc||'';fpSet($('#fa .fp'),a.foto||'');$('#gat').textContent='Guardar cambios de '+a.nombre;abrirWin('sa');};
+  $('#lp').onclick=e=>{const id=e.target.dataset.ed;if(!id)return;const p=DD.p.find(x=>x.id===id),f=$('#fp');ed=id;f.n.value=p.nombre;f.pun.value=p.pun||'reps';$('#bl').innerHTML='';bl(p).forEach(addB);$('#gpr').textContent='Guardar cambios de '+p.nombre;abrirWin('sp');};
+  $('#lj').onclick=e=>{const id=e.target.dataset.edj;if(!id)return;const j=DD.j.find(x=>x.id===id),f=$('#fj');edj=id;f.hidden=false;f.n.value=j.nombre;fpSet($('#fj .fp'),j.foto||'');abrirWin('sj');};
   $('#fa').onsubmit=e=>{e.preventDefault();const f=e.target,c=f.c.value;
-    const x={evento:EV,nombre:f.n.value.trim(),cat:c,lugar:f.l.value.trim(),club:f.g.value.trim(),edad:f.e.value?+f.e.value:null,desc:f.d.value.trim(),foto:$('#fa .fp').dataset.v||''};
-    if(eda)db.collection('atletas').doc(eda).set(x,{merge:true});else db.collection('atletas').add(x);rsA();};
-  $('#fj').onsubmit=e=>{e.preventDefault();db.collection('jueces').doc(edj).set({nombre:e.target.n.value.trim(),foto:$('#fj .fp').dataset.v||''},{merge:true});rsJ();};
+    const x={evento:EV,nombre:f.n.value.trim(),cat:c,lugar:f.l.value.trim(),club:f.g.value.trim(),edad:f.e.value?+f.e.value:null,desc:f.d.value.trim(),foto:$('#fa .fp').dataset.v||''},wasA=!!eda;
+    if(eda)db.collection('atletas').doc(eda).set(x,{merge:true});else db.collection('atletas').add(x);rsA();cerrarWin();toast(wasA?'Atleta actualizado':'Atleta agregado');};
+  $('#fj').onsubmit=e=>{e.preventDefault();db.collection('jueces').doc(edj).set({nombre:e.target.n.value.trim(),foto:$('#fj .fp').dataset.v||''},{merge:true});rsJ();cerrarWin();toast('Juez actualizado');};
   $('#fp').onsubmit=e=>{e.preventDefault();const bs=[];
     for(const d of $('#bl').children){const tipo=d.querySelector('.tp').value,cap=Math.round((+d.querySelector('.cp').value||0)*60);
       const ls=d.querySelector('textarea').value.split('\n').map(x=>x.trim()).filter(Boolean),rutina=ls.map(pr);
       if(rutina.includes(null))return toast('No entendí esta línea: '+ls[rutina.indexOf(null)],'err');
-      if(!rutina.length||(tipo!=='libre'&&!cap))return toast('Cada bloque necesita ejercicios y, si es Time Cap o AMRAP, los minutos.','err');
+      if(!rutina.length||(tipo!=='libre'&&!cap))return toast('Cada bloque necesita ejercicios y, si es FOR TIME o AMRAP, los minutos.','err');
       bs.push({tipo,cap:tipo==='libre'?0:cap,rutina,mueve:tipo==='amrap'?(+d.querySelector('.mv').value||0):0});}
-    const dato={evento:EV,nombre:e.target.n.value.trim(),pun:e.target.pun.value,bloques:bs};
+    const dato={evento:EV,nombre:e.target.n.value.trim(),pun:e.target.pun.value,bloques:bs},wasP=!!ed;
     if(ed)db.collection('pruebas').doc(ed).set(dato,{merge:true});else db.collection('pruebas').add({...dato,creado:Date.now()});
-    rsP();};
+    rsP();cerrarWin();toast(wasP?'Categoría actualizada':'Categoría creada');};
 }
 function publico(){
   let sel=null,blk='all',fsig='',DD=null,an=1;

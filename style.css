@@ -273,3 +273,42 @@ button.ckbtn{width:auto;flex:none;margin:0;padding:7px 11px;font-size:13px;borde
 button.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:0 0 4px;color:var(--ink);background:#fff;border:1px solid var(--line);box-shadow:0 1px 2px rgba(20,22,29,.05)}
 button.gbtn:active{background:var(--bg)}
 .gicon{width:20px;height:20px;flex:none}
+
+/* Organizaciones, personas y encabezado (v16) */
+.evorgline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}
+.evorgline .evorg{margin-top:0}
+.hacts{display:flex;align-items:center;gap:8px;flex:none}
+.hacts .mini{margin:0}
+.orgnm{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.orgnm .evnm{min-width:0}
+.orgnm .av{width:42px;height:42px}
+.pplwrap{margin:6px 0}
+.pplchips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.pplchips:empty{display:none}
+span.pp{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:5px 6px 5px 10px;font-size:13px;font-weight:600;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px}
+.ppx{width:20px;height:20px;flex:none;margin:0;padding:0;font-size:11px;color:var(--mut);background:#fff;border:0;border-radius:50%;box-shadow:none}
+.padd{display:flex;gap:6px;align-items:center}
+.padd .ppin{flex:1;margin:0}
+button.ppbtn{width:auto;flex:none;margin:0;padding:11px 14px;font-size:14px;border-radius:11px}
+
+/* Panel en ventanas propias (v17) */
+.hero .dots{position:relative;z-index:1;margin-left:auto;flex:none;background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.28);color:#fff}
+.toolgrid{display:grid;gap:10px;margin:14px 0}
+button.tool{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:14px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgba(20,22,29,.04);text-align:left}
+button.tool:active{transform:scale(.99)}
+.tool .tic{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:12px;background:#f1e3e8;color:var(--wine)}
+.tool .tic .ic{width:22px;height:22px}
+.tool .ttx{flex:1;min-width:0}
+.tool .ttx b{display:block;font-size:16px}
+.tool .ttx small{display:block;color:var(--mut);font-size:13px;line-height:1.25}
+.tool .tnum{flex:none;padding:3px 8px;font-size:11px;font-weight:700;letter-spacing:.2px;color:var(--wine);background:#fde8ee;border-radius:99px}
+.tool>.ic{width:18px;height:18px;flex:none;color:var(--mut)}
+.win{position:fixed;inset:0;z-index:70;display:none;align-items:flex-end;justify-content:center;padding:16px;background:rgba(15,17,20,.5)}
+.win.on{display:flex;animation:fade .15s ease}
+.wbox{display:flex;flex-direction:column;width:100%;max-width:620px;max-height:92vh;overflow:hidden;background:#fff;border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.3);animation:up .2s ease}
+.whead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 18px 10px;border-bottom:1px solid var(--line)}
+.whead h3{margin:0;font-size:23px;text-transform:uppercase;letter-spacing:.5px}
+.wbody{padding:14px 18px 18px;overflow:auto}
+.wbody form{margin:0}
+@media(min-width:600px){.win{align-items:center}.toolgrid{grid-template-columns:1fr 1fr}.toolgrid button.tool:last-child:nth-child(odd){grid-column:1/-1}}
+@media print{.win,.toolgrid{display:none!important}}
