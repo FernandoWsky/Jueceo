@@ -268,3 +268,8 @@ button.ckbtn{width:auto;flex:none;margin:0;padding:7px 11px;font-size:13px;borde
 #toast.err{background:var(--wine2)}
 #toast b{display:inline-grid;place-items:center;width:18px;height:18px;margin-right:4px;border-radius:50%;background:rgba(255,255,255,.2);font-size:12px}
 @media(min-width:600px){.modal{align-items:center}}
+
+/* Botón de Google debajo del formulario (v15) */
+button.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:0 0 4px;color:var(--ink);background:#fff;border:1px solid var(--line);box-shadow:0 1px 2px rgba(20,22,29,.05)}
+button.gbtn:active{background:var(--bg)}
+.gicon{width:20px;height:20px;flex:none}
